@@ -18,7 +18,7 @@ namespace umbriel {
     constexpr uint16_t bit(IpcEvent event) { return static_cast<uint16_t>(1U << std::to_underlying(event)); }
 
     std::string eventLine(IpcEvent event, nlohmann::json data) {
-      return nlohmann::json{{"event", kIpcEventNames[std::to_underlying(event)]}, {"data", std::move(data)}}.dump();
+      return ipcLine({{"event", kIpcEventNames[std::to_underlying(event)]}, {"data", std::move(data)}});
     }
   } // namespace
 

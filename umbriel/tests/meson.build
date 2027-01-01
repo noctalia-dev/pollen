@@ -150,6 +150,7 @@ if umbriel_build_xwayland
     ['xwayland-xsettings', ['unit/xwayland_xsettings.cpp'], []],
     ['xwayland-extents', ['unit/xwayland_extents.cpp'], []],
     ['xwayland-wm-icon', ['unit/xwayland_wm_icon.cpp'], []],
+    ['x11-text', ['unit/x11_text.cpp'], [umbriel_core_dep]],
     ['eis-socket', ['unit/eis_socket.cpp'], [umbriel_core_dep, umbriel_wayland_server_dep]],
   ]
 endif

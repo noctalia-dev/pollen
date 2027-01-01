@@ -186,10 +186,10 @@ namespace umbriel {
     }
     const nlohmann::json reply = handleIpcCommand(m_server, spec.command, {.args = args, .fields = request});
     if (reply.contains("err")) {
-      return reply.dump();
+      return ipcLine(reply);
     }
     if (spec.execution == IpcExecution::DrawnReply || spec.execution == IpcExecution::SettledReply) {
-      m_frameWaits.begin(connection, spec.execution, reply.dump());
+      m_frameWaits.begin(connection, spec.execution, ipcLine(reply));
       return std::nullopt;
     }
     if (spec.execution == IpcExecution::TrackedReply) {
@@ -197,7 +197,7 @@ namespace umbriel {
       connection.trackReply();
       m_startedPreview = {.connection = &connection, .id = m_server.outputs().preview().activeId()};
     }
-    return reply.dump();
+    return ipcLine(reply);
   }
 
   std::string Ipc::screenCastSession(const IpcConnection& connection, const nlohmann::json& request) {

@@ -4,6 +4,9 @@
 #include "view/shell_role.h"
 #include "xwayland/managed_geometry.h"
 
+#include <optional>
+#include <string>
+
 struct wlr_xwayland_surface;
 struct wlr_xwayland_surface_configure_event;
 
@@ -132,6 +135,8 @@ namespace umbriel {
     Overview& m_overview;
     const ViewGrabHooks& m_grab;
     wlr_xwayland_surface* m_xsurface;
+    std::optional<std::string> m_title;
+    std::optional<std::string> m_appId;
     // The state last sent, which X11 has no configure acknowledgement to read back from.
     struct {
       bool fullscreen = false;

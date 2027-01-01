@@ -1425,6 +1425,7 @@ if umbriel_build_xwayland
     'src/xwayland/shape.cpp',
     'src/xwayland/unmanaged.cpp',
     'src/xwayland/window.cpp',
+    'src/xwayland/x11_text.cpp',
     'src/xwayland/xwayland.cpp',
   )
 endif

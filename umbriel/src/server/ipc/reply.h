@@ -16,4 +16,10 @@ namespace umbriel {
   }
   inline nlohmann::json ipcError(std::string message) { return nlohmann::json::object({{"err", std::move(message)}}); }
 
+  // One line of output. Clients choose some of the text, such as app IDs and layer namespaces, and it may not be valid
+  // UTF-8: replace what is not, because dump() throws on it by default and nothing below the event loop catches that.
+  inline std::string ipcLine(const nlohmann::json& value) {
+    return value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+  }
+
 } // namespace umbriel

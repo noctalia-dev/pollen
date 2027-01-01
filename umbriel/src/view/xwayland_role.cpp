@@ -11,6 +11,7 @@
 #include "view/view_hooks.h"
 #include "wlr.h"
 #include "xwayland/window.h"
+#include "xwayland/x11_text.h"
 #include "xwayland/xwayland.h"
 
 #include <algorithm>
@@ -23,7 +24,8 @@ namespace umbriel {
       XwaylandWindow& window
   )
       : ShellRole(view, events), m_window(window), m_geometry(window.geometry()), m_xwayland(window.owner()),
-        m_focus(focus), m_overview(overview), m_grab(grab), m_xsurface(window.xsurface()) {}
+        m_focus(focus), m_overview(overview), m_grab(grab), m_xsurface(window.xsurface()),
+        m_title(x11Text(m_xsurface->title)), m_appId(x11Text(m_xsurface->class_)) {}
 
   void XwaylandRole::connect() {
     ShellRole::connect();
@@ -108,9 +110,9 @@ namespace umbriel {
 
   float XwaylandRole::opacity() const { return m_xsurface->opacity; }
 
-  const char* XwaylandRole::title() const { return m_xsurface->title; }
+  const char* XwaylandRole::title() const { return m_title ? m_title->c_str() : nullptr; }
 
-  const char* XwaylandRole::appId() const { return m_xsurface->class_; }
+  const char* XwaylandRole::appId() const { return m_appId ? m_appId->c_str() : nullptr; }
 
   pid_t XwaylandRole::pid() const { return m_xsurface->pid > 0 ? m_xsurface->pid : -1; }
 
@@ -633,11 +635,13 @@ namespace umbriel {
 
   void XwaylandRole::onSetTitle(wl_listener* listener, void* /*data*/) {
     XwaylandRole* self = wl_container_of(listener, self, m_setTitle); // NOLINT(modernize-use-auto)
+    self->m_title = x11Text(self->m_xsurface->title);
     self->m_view.handleSetTitle();
   }
 
   void XwaylandRole::onSetClass(wl_listener* listener, void* /*data*/) {
     XwaylandRole* self = wl_container_of(listener, self, m_setClass); // NOLINT(modernize-use-auto)
+    self->m_appId = x11Text(self->m_xsurface->class_);
     self->m_view.handleSetAppId();
   }
 
