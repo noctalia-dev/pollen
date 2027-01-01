@@ -33,10 +33,14 @@ import battery from '@tabler/icons-svelte-runes/icons/battery';
 import calendar from '@tabler/icons-svelte-runes/icons/calendar';
 import volume from '@tabler/icons-svelte-runes/icons/volume';
 import shield from '@tabler/icons-svelte-runes/icons/shield-lock';
+import packageIcon from '@tabler/icons-svelte-runes/icons/package';
+import snowflake from '@tabler/icons-svelte-runes/icons/snowflake';
+import terminal from '@tabler/icons-svelte-runes/icons/terminal';
 
 // Icon names usable in docs front matter. The docs build rejects any other name.
 export const icons: Record<string, typeof book> = {
   book, home, layers, apps, adjustments, clipboard, folder, columns, eye, rocket, keyboard,
   layout, stack, grid, window: windowIcon, settings, monitor, mouse, palette, switcher, chart,
-  bar, dock, bell, photo, screenshot, lock, bluetooth, wifi, cloud, puzzle, battery, calendar, volume, shield
+  bar, dock, bell, photo, screenshot, lock, bluetooth, wifi, cloud, puzzle, battery, calendar, volume, shield,
+  package: packageIcon, snowflake, terminal
 };

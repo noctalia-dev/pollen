@@ -1,7 +1,9 @@
 # Packaging
 
 Distribution packages built from this repository. See [ARCHITECTURE.md](ARCHITECTURE.md#packages).
-For Nix and NixOS, see [Nix packaging](packaging/nix/README.md).
+To install Pollen, follow the [installation guides](README.md#install-from-source). This page is for packagers.
+
+For Nix, see [Nix packaging](packaging/nix/README.md).
 On Arch Linux, [`packaging/arch/PKGBUILD`](packaging/arch/PKGBUILD) builds the clone it sits in as a single `pollen-git` package.
 
 ## Build dependencies

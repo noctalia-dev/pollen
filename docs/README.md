@@ -12,13 +12,20 @@ configFiles:
   portal: ~/.config/xdg-desktop-portal-umbriel/config.toml
   luciole: ~/.config/luciole/config.toml
   luciole-colors: ~/.config/luciole/colors.toml
-sections: [Getting started, Apps and windows, Everyday tasks, Browse files, Manage files, Devices and power, Personalize]
+sections: [Getting started, Install, Apps and windows, Everyday tasks, Browse files, Manage files, Devices and power, Personalize]
 reference: [Overview, Pollen Desktop, Umbriel, Portal, Luciole]
 ---
 
 # Pollen desktop guide
 
 Take a quick tour of Pollen or go straight to the task you want to do. This preview uses the current desktop controls. Some names may change.
+
+## Install Pollen
+
+- [Arch Linux](install-arch.md "Build the pollen-git package.")
+- [NixOS](install-nixos.md "Add the flake to your configuration.")
+- [Other distributions](install-source.md "Build and install from source.")
+- [First login](first-login.md "Start Pollen, or switch from Noctalia or Umbriel.")
 
 ## Use separately
 

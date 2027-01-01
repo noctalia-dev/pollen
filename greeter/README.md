@@ -4,22 +4,14 @@ Pollen Greeter shows the lock screen in Umbriel and can also handle sign-in at b
 
 ## Installation
 
-Install [Umbriel](../README.md#start-pollen) first. Then install matching versions of `pollen-greeter` and `pollen-toolkit` from your distribution or [build them from source](#build-from-source). On NixOS, follow the [NixOS integration guide](../packaging/nix/README.md#nixos-integration).
+Install [Umbriel](../README.md#start-pollen) first. Then install matching versions of `pollen-greeter` and `pollen-toolkit` from your distribution or [build them from source](#build-from-source). On NixOS, follow the [NixOS guide](../docs/install-nixos.md).
 
 - For **screen locking**, keep your current display manager and [test the lock screen](#lock-an-existing-session). No login service is needed.
 - For **sign-in at boot**, you also need the experimental `pollen-login` manager and a service for your init system. If your package includes both, [prepare the target system](#prepare-the-target-system). Otherwise, enable them when building from source.
 
 ### Arch Linux
 
-The [`pollen-git` package](../README.md#install-from-source) includes the lock screen, `pollen-login`, its account and both PAM policies. Your current login manager stays in place until you switch.
-
-```sh
-sudo systemctl disable display-manager.service
-sudo systemctl enable pollen-login.service
-sudo reboot
-```
-
-To switch back, press **Ctrl + Alt + F3** and log in. Disable `pollen-login.service`, enable your previous login manager, such as `sddm.service`, and reboot.
+The `pollen-git` package includes the lock screen, `pollen-login`, its account and both PAM policies. See [how to switch to the login screen and back](../docs/install-arch.md#use-the-pollen-login-screen).
 
 ### Build from source
 

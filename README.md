@@ -39,40 +39,15 @@ Pollen is made of the [Umbriel](umbriel/) compositor, the [Luciole](luciole/) fi
 
 ## Install from source
 
-On Arch Linux and its derivatives, build and install a package with every component and its dependencies:
+Pollen has no release yet. To build the development version, follow the guide for your distribution:
 
-```sh
-git clone https://github.com/noctalia-dev/pollen.git
-cd pollen/packaging/arch
-makepkg -si
-```
-
-It replaces the separate `umbriel`, `luciole` and `xdg-desktop-portal-umbriel` packages. To update, run `git pull` and `makepkg -si` again. If you used `just install` before, first run `sudo ninja -C build-release uninstall` from the repository root. Programs left in `/usr/local` would run instead of the packaged ones.
-
-On other distributions, install the [build dependencies](PACKAGING.md#build-dependencies), then run `just install` from the repository root to build and install the release version of the enabled components. Meson installs under `/usr/local` by default. See [Build](CONTRIBUTING.md#build) for other build modes and staging.
-
-To skip Calculator, Pinentry or both, configure the release build first. Use one flag for each app you want to skip.
-
-```sh
-just configure release -Dcalculator=disabled -Dpinentry=disabled
-just install
-```
-
-Meson remembers these choices for `just build release` and `just install`. To restore the defaults, run `just configure release -Dcalculator=auto -Dpinentry=auto`.
-
-Desktop requires the Polkit development files. With the PAM development files installed, the build includes Greeter for screen locking and leaves your login manager unchanged. To use Pollen’s sign-in screen at boot, follow the [Greeter installation guide](greeter/README.md#installation). The Arch package [only needs two commands](greeter/README.md#arch-linux).
-
-With the libassuan and libgpg-error development files installed, Meson also builds Pollen’s optional [GnuPG passphrase prompt](docs/session.md#respond-to-gnupg-prompts). Installing it leaves your GnuPG configuration untouched.
+- [Arch Linux](docs/install-arch.md), with the `pollen-git` package
+- [NixOS](docs/install-nixos.md), with the flake
+- [Other distributions](docs/install-source.md), with `just install`
 
 ## Start Pollen
 
-1. Build the compositor and portal together with the desktop. See [Packaging](PACKAGING.md#umbriel-and-its-portal) for dependencies.
-2. Install Pollen as above. Avoid mixing standalone and Pollen builds of the same program.
-3. Log out and choose **Pollen** on the login screen, or run `pollen-session` from a TTY.
-
-The [Pollen session](session/README.md) starts Desktop and its authentication agent. Settings saves compositor changes for each account. You don’t need to edit a systemd unit.
-
-**Switching from the manual setup?** Your saved shortcuts and other overrides still apply. Remove any `pollen-desktop` or competing shell entry from Umbriel’s `autostart` before signing in. The old `~/.config/systemd/user/umbriel.service.d/pollen.conf` only affects **Umbriel**. To restore standalone Umbriel, remove that workaround and run `systemctl --user daemon-reload`.
+Log out and choose **Pollen** on the login screen, or run `pollen-session` from a TTY. If you already use Umbriel with another shell, [change a few settings first](docs/first-login.md#coming-from-noctalia-or-umbriel).
 
 ## Layout
 

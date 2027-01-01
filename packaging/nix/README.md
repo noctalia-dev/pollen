@@ -1,6 +1,6 @@
 # Nix packaging
 
-All packages use the repository [version](../../VERSION).
+All packages use the repository [version](../../VERSION). To install Pollen on NixOS, follow the [NixOS guide](../../docs/install-nixos.md).
 
 ## Build and run
 
@@ -38,32 +38,13 @@ Use `nix develop .#pollen-greeter` and `just build` for a Greeter-only
 build. Umbriel launches Greeter over a private connection, so it cannot
 run directly with `nix run`.
 
-## Choose Pollen Pinentry on NixOS
+To develop the GnuPG prompt on its own, run `nix develop .#pinentry-pollen`
+and `just test pinentry`.
 
-Pollen Pinentry is optional. If you have `programs.gnupg.agent.enable` turned
-on, select the prompt with the `pollen` flake input in scope.
+## Use the packages without flakes
 
-```nix
-programs.gnupg.agent.pinentryPackage =
-  pollen.packages.${pkgs.stdenv.hostPlatform.system}.pinentry-pollen;
-```
-
-For terminal-only sessions, use `pinentry-pollen.override { terminalPinentry = pkgs.pinentry-curses; }`
-in place of `pinentry-pollen` above. To develop the prompt on its own, run
-`nix develop .#pinentry-pollen` and `just test pinentry`.
-
-## Install Settings on NixOS
-
-With a flake input named `pollen` in scope, select the package for your host.
-
-```nix
-environment.systemPackages = [
-  pollen.packages.${pkgs.stdenv.hostPlatform.system}.pollen-settings
-];
-```
-
-Without flakes, use the same recipes from a local checkout. Adjust the path
-to the checkout relative to your NixOS configuration.
+Use the same recipes from a local checkout. This example installs Settings.
+Adjust the path to the checkout relative to your NixOS configuration.
 
 ```nix
 { pkgs, ... }:
@@ -77,64 +58,10 @@ in
 }
 ```
 
-Installing Settings leaves your desktop session and login manager unchanged.
+## Package the login manager
 
-## NixOS integration
-
-If you already import Umbriel’s NixOS module, keep that import. With the
-`pollen` flake input in scope, point both of the module’s package options
-at the same Pollen revision and add Pollen to your existing login manager:
-
-```nix
-{ pkgs, ... }:
-let
-  packages = pollen.packages.${pkgs.stdenv.hostPlatform.system};
-  session = packages.pollen-session;
-in
-{
-  programs.umbriel = {
-    enable = true;
-    package = packages.umbriel;
-    portalPackage = packages.xdg-desktop-portal-umbriel;
-  };
-  environment.systemPackages = [
-    session
-    packages.pollen-desktop
-    packages.pollen-greeter
-    packages.pollen-settings
-  ];
-  environment.pathsToLink = [ "/share/wayland-sessions" ];
-  services.displayManager.sessionPackages = [ session ];
-  systemd.packages = [ session ];
-  xdg.portal.configPackages = [ session ];
-  xdg.portal.extraPortals = [ packages.pollen-desktop ];
-  services.pipewire.enable = true;
-}
-```
-
-The session package keeps the running compositor alive during a NixOS
-switch. Sign out and back in to use the updated compositor and session launcher.
-
-Umbriel’s module registers the Umbriel and GTK portal backends. Pollen Desktop
-provides live Qt color updates through the Settings portal.
-To use Luciole for Open and Save dialogs, add its package to the
-system portal list, even if you installed Luciole in your user profile.
-Use the in-tree package and enable GVfs and UDisks2 for remote files and drives:
-
-```nix
-xdg.portal.extraPortals = [
-  pollen.packages.${pkgs.stdenv.hostPlatform.system}.pollen-desktop
-  pollen.packages.${pkgs.stdenv.hostPlatform.system}.luciole
-];
-services.gvfs.enable = true;
-services.udisks2.enable = true;
-```
-
-Without Luciole, Pollen uses GTK for file dialogs. This choice is
-independent of the default file manager.
-
-Installing `pollen-greeter` makes the lock screen available to Umbriel.
-Your login manager stays unchanged. The default derivation omits the native
+Installing `pollen-greeter` makes the lock screen available to Umbriel and
+leaves your login manager unchanged. The default derivation omits the native
 `pollen-login` manager. To package it, [select an init service](../../greeter/README.md#package-a-login-service)
 in the greeter’s Meson flags and provide the greeter account and both PAM
 policies. For appearance sharing, register the greeter package with
@@ -144,8 +71,9 @@ When packaging `pollen-login`, set `-Dgreeter_umbriel` to the absolute path
 of the matching Umbriel executable. Set
 `systemd.services.pollen-login.restartIfChanged = false;` in your NixOS
 configuration to keep the login manager running across switches.
-Keep the Wayland session entries in the
-system profile so Greeter can [offer the installed sessions](../../greeter/README.md#verify-the-installation).
+Set `environment.pathsToLink = [ "/share/wayland-sessions" ];` to keep the
+session entries in the system profile, so Greeter can
+[offer the installed sessions](../../greeter/README.md#verify-the-installation).
 
 To supply the optional [greeter configuration](../../greeter/README.md#configure-the-greeter-account)
 through NixOS, set `environment.etc."pollen-greeter/config.toml".mode = "0644";`
