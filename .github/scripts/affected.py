@@ -74,7 +74,7 @@ def plan(paths, *, full=False, tag=""):
             elif path.startswith("third_party/luau/"):
                 tests.add("desktop")
             elif root == "brand":
-                tests.update({"settings", "greeter"})
+                tests.update({"settings", "greeter", "luciole"})
             elif root in APPS:
                 tests.add(root)
             if path.startswith("umbriel/src/"):

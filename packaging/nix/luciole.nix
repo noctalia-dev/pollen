@@ -68,6 +68,7 @@ stdenv.mkDerivation {
       ../../VERSION
       ../../meson.build
       ../../meson.options
+      ../../brand/logo/luciole.svg
       ../../toolkit
       ../../protocols/shell-completion
       ../../protocols/wayland

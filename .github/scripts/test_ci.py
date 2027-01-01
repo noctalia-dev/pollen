@@ -71,7 +71,7 @@ class ChangesTest(unittest.TestCase):
         self.assertEqual(suites(actions), {"umbriel": "umbriel"})
         brand = plan(["brand/logo/pollen-mark.svg"])
         self.assertTrue(brand["website"])
-        self.assertEqual(suites(brand), {"settings": "settings", "greeter": "greeter"})
+        self.assertEqual(suites(brand), {"settings": "settings", "greeter": "greeter", "luciole": "luciole"})
 
     @patch("affected.subprocess.run")
     @patch("affected.changed_files")

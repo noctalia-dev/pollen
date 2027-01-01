@@ -60,7 +60,7 @@ _luciole_generated_headers = [
   configure_file(
     input: 'src/app/app_icon.h.in',
     output: 'luciole_app_icon.h',
-    configuration: {'APP_ICON': _luciole_fs.read('assets/icons/dev.noctalia.luciole.svg')},
+    configuration: {'APP_ICON': _luciole_fs.read('../brand/logo/luciole.svg')},
   ),
   configure_file(
     input: 'src/app/build_info.h.in',
@@ -584,11 +584,15 @@ foreach _luciole_file, _luciole_folder : {
   'LICENSE': 'licenses/luciole',
   'assets/desktop/dev.noctalia.luciole-chooser.desktop': 'applications',
   'assets/desktop/dev.noctalia.luciole.desktop': 'applications',
-  'assets/icons/dev.noctalia.luciole.svg': 'icons/hicolor/scalable/apps',
   'assets/portal/luciole.portal': 'xdg-desktop-portal/portals',
 }
   install_data(_luciole_file, install_tag: 'luciole', install_dir: _luciole_datadir / _luciole_folder)
 endforeach
+install_data('../brand/logo/luciole.svg',
+  rename: 'dev.noctalia.luciole.svg',
+  install_tag: 'luciole',
+  install_dir: _luciole_datadir / 'icons/hicolor/scalable/apps',
+)
 install_subdir('assets/translations', install_tag: 'luciole', install_dir: _luciole_datadir / 'luciole/assets')
 
 # The program finds its assets beside itself in the build tree.
