@@ -85,6 +85,19 @@ int main() {
   mail.appName = "Other";
   TEST_CHECK(group(inbox) != group(manager.addOrReplace(mail)));
 
+  // Entries that arrive after the ids were collected must survive a bulk removal and stay reachable.
+  NotificationManager cleared;
+  const auto oldest = cleared.addOrReplace({.appName = "Mail", .summary = "One"});
+  const auto older = cleared.addOrReplace({.appName = "Mail", .summary = "Two"});
+  const auto arrival = cleared.addOrReplace({.appName = "Mail", .summary = "Three"});
+  const auto serialBefore = cleared.changeSerial();
+  cleared.removeHistoryEntries({oldest, older});
+  TEST_CHECK(cleared.changeSerial() != serialBefore);
+  TEST_CHECK(cleared.history().size() == 1);
+  TEST_CHECK(cleared.findHistoryEntry(oldest) == nullptr);
+  const auto* kept = cleared.findHistoryEntry(arrival);
+  TEST_CHECK(kept && kept->notification.summary == "Three");
+
   // Restored history and live messages must agree even after preview compression.
   TEST_CHECK(security::initializeSecurityPrimitives());
   const auto key = security::SecureKey::generate();

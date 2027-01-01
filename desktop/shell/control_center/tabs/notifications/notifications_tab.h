@@ -52,7 +52,7 @@ private:
   void requestItemRemoval(const NotificationDisplayItem& item);
   [[nodiscard]] std::vector<uint32_t> removalIdsFor(const NotificationDisplayItem& item) const;
   void applyRemoval(const PendingRemoval& removal);
-  void commitRemovals(const std::vector<PendingRemoval>& removal, bool refreshPanel);
+  void commitRemovals(const std::vector<PendingRemoval>& removals, bool refreshPanel);
   std::vector<PendingRemoval> takePendingRemovals();
   void finishPendingRemovals(bool refreshPanel);
   void onRowExitFinished(std::uint64_t key);
