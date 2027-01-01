@@ -282,6 +282,10 @@ void NotificationsTab::finishClearAll(bool refreshPanel) {
     m_list->setOpacity(1.0F);
     m_list->setHitTestVisible(true);
   }
+  // Clearing can interrupt the filter fade, which also dims the empty card.
+  if (m_emptyCard != nullptr) {
+    m_emptyCard->setOpacity(1.0F);
+  }
   if (m_clearAllButton != nullptr) {
     m_clearAllButton->setEnabled(true);
   }
