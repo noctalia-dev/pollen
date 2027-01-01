@@ -42,10 +42,10 @@ namespace ipc_test {
       }
 
       SecretStoreBackendResult lookup(const SecretStoreAttributes& attr, SecretStoreCancellation&) override {
-        std::scoped_lock lock(mutex);
+        std::scoped_lock lock(m_mutex);
         ++calls;
-        const auto found = values.find(key(attr));
-        if (found == values.end()) {
+        const auto found = m_values.find(key(attr));
+        if (found == m_values.end()) {
           return {.status = SecretStoreStatus::NotFound};
         }
         return {.status = SecretStoreStatus::Success, .value = calendar::secureBuffer(found->second)};
@@ -55,45 +55,45 @@ namespace ipc_test {
           const SecretStoreAttributes& attr, std::span<const std::uint8_t> value, const std::string&,
           SecretStoreCancellation&
       ) override {
-        std::scoped_lock lock(mutex);
+        std::scoped_lock lock(m_mutex);
         ++calls;
         if (auto status = nextStore.exchange(SecretStoreStatus::Success); status != SecretStoreStatus::Success) {
           return {.status = status};
         }
-        values[key(attr)].assign(reinterpret_cast<const char*>(value.data()), value.size());
+        m_values[key(attr)].assign(reinterpret_cast<const char*>(value.data()), value.size());
         return {.status = SecretStoreStatus::Success};
       }
 
       SecretStoreBackendResult erase(const SecretStoreAttributes& attr, SecretStoreCancellation&) override {
-        std::scoped_lock lock(mutex);
+        std::scoped_lock lock(m_mutex);
         ++calls;
         if (failErase.exchange(false)) {
           return {.status = SecretStoreStatus::BackendError};
         }
-        return {.status = values.erase(key(attr)) ? SecretStoreStatus::Success : SecretStoreStatus::NotFound};
+        return {.status = m_values.erase(key(attr)) ? SecretStoreStatus::Success : SecretStoreStatus::NotFound};
       }
 
       bool contains(const std::string& key, std::string_view value) {
-        std::scoped_lock lock(mutex);
-        const auto it = values.find(key);
-        return it != values.end() && it->second == value;
+        std::scoped_lock lock(m_mutex);
+        const auto it = m_values.find(key);
+        return it != m_values.end() && it->second == value;
       }
 
       void seed(const std::string& key, const std::string& value) {
-        std::scoped_lock lock(mutex);
-        values[key] = value;
+        std::scoped_lock lock(m_mutex);
+        m_values[key] = value;
       }
 
-      std::atomic<int> calls{};
+      std::atomic<int> calls;
       std::atomic<SecretStoreStatus> nextStore{SecretStoreStatus::Success};
-      std::atomic<bool> failErase{};
+      std::atomic<bool> failErase;
 
     private:
       static std::string key(const SecretStoreAttributes& attr) {
         return attr.scope + '/' + attr.owner + '/' + attr.name;
       }
-      std::mutex mutex;
-      std::map<std::string, std::string> values;
+      std::mutex m_mutex;
+      std::map<std::string, std::string> m_values;
     };
 
     void dispatchDeferred() {
@@ -115,11 +115,11 @@ namespace ipc_test {
       const std::string& socket = server.socketPath();
       const fs::path overrides = root / "state/pollen/pollen.toml";
       const fs::path base = root / "config/pollen/03-calendar.toml";
-      std::jthread loop{};
+      std::jthread loop;
 
       void start(Mode mode = Mode::Workers) {
         loop = {};
-        loop = std::jthread([this, mode](std::stop_token stop) {
+        loop = std::jthread([this, mode](const std::stop_token& stop) {
           std::vector<pollfd> fds;
           while (!stop.stop_requested()) {
             fds.clear();
@@ -355,6 +355,7 @@ namespace ipc_test {
       f.start();
       f.finish(first);
       TEST_CHECK(f.backend.contains(key, password));
+      // JSON empty() is false for an empty string. NOLINTNEXTLINE(readability-container-size-empty)
       TEST_CHECK(f.account("dav").at(wire::serverUrl) == "" && f.account("dav").at(wire::provider) == wire::icloud);
       const auto dump = ipc::configDump(f.socket, soon());
       TEST_CHECK(dump && !dump->dump().contains("sentinel-app-password"));
@@ -439,6 +440,7 @@ namespace ipc_test {
       }
       TEST_CHECK(f.snapshot().at(wire::offline) == true);
       rejected(f.save("g", false, {{wire::name, "Not saved"}}, nullptr, true), wire::offline);
+      // JSON empty() is false for an empty string. NOLINTNEXTLINE(readability-container-size-empty)
       TEST_CHECK(f.account("g").at(wire::connect) == wire::idle && f.account("g").at(wire::name) == "");
       const auto sources = f.account("g").at(wire::sources);
       TEST_CHECK(

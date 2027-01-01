@@ -351,7 +351,7 @@ namespace pollen {
     BarWidget& editWidget(const Setting& field);
     const Value& widgetValue(const Setting& field, bool underlying) const;
     void resetWidgetField(const Setting& field);
-    void resetSurfaceField(const Setting& field);
+    void resetSurfaceField(const Setting& s);
     bool editableScope() const;
     std::vector<BarGroup>& editableGroups();
     Displays m_defaultOutputs;

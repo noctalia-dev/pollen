@@ -295,7 +295,7 @@ namespace pollen::desktop {
               return std::unexpected("Desktop setting changed: " + key);
             }
             if (live == next) {
-              // Reclaiming an unused widget clears its table before setting its type (desktop_schema_test).
+              // Reclaiming an unused widget clears its table before setting its type (desktop_live_test).
               bool cleared = false;
               for (auto dot = key.find('.'); dot != key.npos; dot = key.find('.', dot + 1)) {
                 const auto parent = pending.find(std::string_view(key).substr(0, dot));

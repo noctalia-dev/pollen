@@ -36,6 +36,7 @@ stdenv.mkDerivation {
       ../../protocols/wayland
       ../../protocols/umbriel-ipc
       ../../protocols/pollen-desktop-ipc
+      ../../protocols/shell-completion
       ../../third_party/meson.build
       ../../third_party/luau
       ../../desktop

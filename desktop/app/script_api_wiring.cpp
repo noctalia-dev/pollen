@@ -76,11 +76,9 @@ namespace script_api_wiring {
       idleWatches.release(hostId);
     });
     api.setUmbrielSubscribeHook([&subscriptions = shell.subscriptions](
-                                    std::uint64_t hostId, int subscriptionId, std::vector<std::string> events,
+                                    std::uint64_t hostId, int subscriptionId, const std::vector<std::string>& events,
                                     scripting::ScriptApiContext::UmbrielEventDelivery delivery
-                                ) {
-      subscriptions.subscribe(hostId, subscriptionId, std::move(events), std::move(delivery));
-    });
+                                ) { subscriptions.subscribe(hostId, subscriptionId, events, std::move(delivery)); });
     api.setUmbrielUnsubscribeHook([&subscriptions = shell.subscriptions](std::uint64_t hostId, int subscriptionId) {
       subscriptions.unsubscribe(hostId, subscriptionId);
     });

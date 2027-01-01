@@ -313,7 +313,8 @@ namespace pollen {
         .addActions =
             [this](Flex& header) {
               if (m_state == State::Ready || m_state == State::Failed) {
-                const auto label = m_state == State::Failed ? "settings.window.retry" : "settings.templates.refresh";
+                const auto* const label =
+                    m_state == State::Failed ? "settings.window.retry" : "settings.templates.refresh";
                 header.addChild(button(i18n::tr(label), "refresh", [this] {
                   loadCatalog(true);
                   m_page.dialogs.rebuild();

@@ -358,7 +358,7 @@ test('desktop-ipc-config',
     cpp_args: _desktop_cpp_args,
     build_by_default: false,
   ),
-  args: [pollen_msg_exe] + (build_settings ? [_settings_schema_client] : []),
+  args: [pollen_msg_exe] + (build_settings ? [_settings_live_client] : []),
   suite: build_settings ? ['desktop', 'integration'] : ['desktop'],
   env: toolkit_env + _desktop_env,
 )

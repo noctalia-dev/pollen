@@ -11,6 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:latest
     env:
+      # Fedora builds use GCC. Clang release builds also catch code used only by assertions.
+      CC: clang
+      CXX: clang++
       CFLAGS: -g0
       CXXFLAGS: -g0
       CC_LD: mold
@@ -21,4 +24,4 @@ jobs:
         with:
           persist-credentials: false
       - run: bash .github/scripts/install-arch-deps.sh all
-      - run: just build
+      - run: just build release

@@ -1,0 +1,83 @@
+_@function@() {
+    # Readline splits COMP_WORDS at characters such as `:` and `=`, and replaces only what follows the last unquoted
+    # one, or an open quote. Recover the literal words from the line, and in `head` the part readline keeps.
+    local line=${COMP_LINE:0:COMP_POINT} breaks=${COMP_WORDBREAKS//[[:space:]\"\'\\]/}
+    local i char word='' quote='' head='' before='' started='' escaped=''
+    local -a words=()
+    for ((i=0; i<${#line}; ++i)); do
+        char=${line:i:1}
+        if [[ $escaped ]]; then
+            word+=$char
+            escaped=
+        elif [[ $char == \\ && $quote != "'" ]]; then
+            escaped=1
+        elif [[ $quote ]]; then
+            if [[ $char == "$quote" ]]; then
+                quote=
+            else
+                word+=$char
+            fi
+        elif [[ $char == "'" || $char == '"' ]]; then
+            quote=$char
+            before=$word
+        elif [[ $char == [[:space:]] ]]; then
+            [[ $started ]] && words+=("$word")
+            word='' head='' started=''
+            continue
+        elif [[ $char == [\|\;\&] ]]; then
+            words=()
+            word='' head='' started=''
+            continue
+        else
+            word+=$char
+            [[ $breaks == *"$char"* ]] && head=$word
+        fi
+        started=1
+    done
+    words+=("$word")
+    [[ $quote ]] && head=$before
+
+    local output code=0 value finished=''
+    COMPREPLY=()
+    output=$(@program@ complete -- "${words[@]:1}" 2>/dev/null) || code=$?
+    case $code in
+        2)
+            if [[ ! $output ]]; then
+                compopt -o default
+                return
+            fi
+            # Readline quotes these itself, as file names.
+            mapfile -t COMPREPLY < <(cut -f 1 <<< "$output"; compgen -f -- "${word#"$head"}")
+            compopt -o filenames
+            return ;;
+        3) mapfile -t COMPREPLY < <(compgen -c -- "${word#"$head"}" | sort -u); return ;;
+        0) ;;
+        *) return 0 ;;
+    esac
+    while IFS=$'\t' read -r value _; do
+        [[ $value ]] || continue
+        [[ $value == *: ]] || finished=1
+        value=${value#"$head"}
+        # Readline closes an open quote only when the value does not end in one, so end those with the quote closed.
+        case $quote in
+            '"')
+                value=${value//\\/\\\\}
+                value=${value//\"/\\\"}
+                value=${value//\$/\\$}
+                value=${value//\`/\\\`}
+                # `!` expands history inside double quotes, and `\!` would keep its backslash.
+                value=${value//!/\"\'!\'\"}
+                [[ $value == *'"' ]] && value+='"'
+                ;;
+            "'")
+                value=${value//\'/\'\\\'\'}
+                [[ $value == *"'" ]] && value+="'"
+                ;;
+            *) printf -v value '%q' "$value" ;;
+        esac
+        COMPREPLY+=("$value")
+    done <<< "$output"
+    [[ $COMPREPLY && ! $finished ]] && compopt -o nospace
+    return 0
+}
+complete -F _@function@ @program@

@@ -169,8 +169,9 @@ namespace {
     TEST_CHECK(setting("layout.gap").maximum == 33 && !model.set(setting("layout.gap"), 34));
     // Unset touchpad options follow the device, which Settings has to say instead of guessing.
     const auto pad = std::ranges::find(options, "input.touchpad.tap", [](const Json& row) { return row.at("path"); });
+    TEST_CHECK(!std::ranges::contains(umbriel::applySchema(options), "input.touchpad.tap"));
     pad->erase("default");
-    TEST_CHECK(umbriel::applySchema(options) == StringList{"input.touchpad.tap"});
+    TEST_CHECK(std::ranges::contains(umbriel::applySchema(options), "input.touchpad.tap"));
     loadSchemas();
   }
 

@@ -7,14 +7,12 @@
 #include "core/state_events.h"
 #include "scene/desktop_output.h"
 #include "scene/desktop_outputs.h"
-#include "scene/effect_registry.h"
 #include "scene/output_effects.h"
 #include "view/registry.h"
 #include "view/view.h"
 #include "wlr.h"
 
 #include <algorithm>
-#include <cassert>
 #include <utility>
 
 namespace umbriel {
@@ -23,13 +21,12 @@ namespace umbriel {
   } // namespace
 
   EffectSelections::EffectSelections(
-      const ViewRegistry& views, const DesktopOutputs& outputs, const EffectRegistry& programs,
-      const StateEvents& events, std::function<bool(const wlr_output*)> captured
+      const ViewRegistry& views, const DesktopOutputs& outputs, const StateEvents& events,
+      std::function<bool(const wlr_output*)> captured
   )
-      : m_views(views), m_outputs(outputs), m_programs(programs), m_events(events), m_captured(std::move(captured)) {}
+      : m_views(views), m_outputs(outputs), m_events(events), m_captured(std::move(captured)) {}
 
   EffectHoldCounts EffectSelections::holdCounts(const EffectPool& pool, const EffectSlot* excluded) const {
-    assert(!m_programs.buildingFrame());
     std::vector<const EffectSlot*> slots;
     if (isViewEffect(pool.kind)) {
       for (const auto& view : m_views.all()) {

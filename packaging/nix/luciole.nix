@@ -69,9 +69,8 @@ stdenv.mkDerivation {
       ../../meson.build
       ../../meson.options
       ../../toolkit
-      ../../protocols/ipc
+      ../../protocols/shell-completion
       ../../protocols/wayland
-      ../../protocols/pollen-desktop-ipc
       ../../luciole
     ];
   };

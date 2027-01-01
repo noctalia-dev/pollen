@@ -129,7 +129,7 @@ namespace shell::dock {
     const float high = run.back().center + reach;
     float shift = -extra * .5F;
     for (auto& item : run) {
-      const float zoom = static_cast<float>(item.zoom.value);
+      const auto zoom = static_cast<float>(item.zoom.value);
       const float half = size.icon * (zoom - 1) * .5F;
       const float extent = size.icon * zoom * .5F;
       shift += half;

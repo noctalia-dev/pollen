@@ -43,7 +43,7 @@ namespace pollen {
     void apply(const Change& change);
     void indexCatalog();
     void toolbar(Flex& content, bool wide);
-    void addCard(Flex& band, const Row& row, float width);
+    void addCard(Flex& band, const Row& entry, float width);
     void openReview(const std::string& id, const std::string& catalogId);
     Dialog review(std::string id);
     void confirmUninstall(const std::string& id, const std::string& name);

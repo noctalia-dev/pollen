@@ -45,7 +45,7 @@ namespace calc {
         text.remove_prefix(1);
         continue;
       }
-      const auto op = std::ranges::find_if(operators, [&](auto token) { return text.starts_with(token); });
+      const auto* const op = std::ranges::find_if(operators, [&](auto token) { return text.starts_with(token); });
       if (op != std::end(operators)) {
         if (*op == "^") {
           type = InputType::Scientific;
@@ -75,7 +75,7 @@ namespace calc {
         text.remove_prefix(n);
       } else {
         constexpr std::string_view symbols[] = {"!", "π", "√", "∛", "²", "³", "∞"};
-        const auto symbol = std::ranges::find_if(symbols, [&](auto token) { return text.starts_with(token); });
+        const auto* const symbol = std::ranges::find_if(symbols, [&](auto token) { return text.starts_with(token); });
         if (symbol == std::end(symbols)) {
           return InputType::Invalid;
         }
@@ -110,7 +110,7 @@ namespace calc {
       return selection;
     }
     left = StringUtils::trimRightView(left);
-    auto previous = [&]() -> std::string_view {
+    auto previous = [&] -> std::string_view {
       for (auto op : binary) {
         if (left.ends_with(op)) {
           return op;
@@ -145,10 +145,8 @@ namespace calc {
       if (key != "−") {
         return std::nullopt;
       }
-    } else if (!op.empty()) {
-      if (key != "−" || op == "+") {
-        selection.start = left.size() - op.size();
-      }
+    } else if (!op.empty() && (key != "−" || op == "+")) {
+      selection.start = left.size() - op.size();
     }
     for (auto next : binary) {
       if (right.starts_with(next)) {

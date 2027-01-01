@@ -306,9 +306,10 @@ namespace pollen::desktop {
 
     void writeWidget(Json& edits, const std::string& prefix, const BarWidget& widget) {
       writeFields(edits, prefix, widget.fields, widget.values);
+      const auto actions = prefix + "actions.";
       for (const auto& gesture : widget.actionEdits) {
         auto action = widget.actions.find(gesture);
-        edits[prefix + "actions." + gesture] = action == widget.actions.end() ? Json(nullptr) : Json(action->second);
+        edits[actions + gesture] = action == widget.actions.end() ? Json(nullptr) : Json(action->second);
       }
     }
 
@@ -319,12 +320,10 @@ namespace pollen::desktop {
       if (!value.is_object() || value.empty()) {
         return false;
       }
-      for (const auto& [name, child] : value.items()) {
-        if (!clearedBy(edits, path + "." + name, child)) {
-          return false;
-        }
-      }
-      return true;
+      const auto prefix = path + ".";
+      return std::ranges::all_of(value.items(), [&](const auto& field) {
+        return clearedBy(edits, prefix + field.key(), field.value());
+      });
     }
 
     void pruneMonitor(Json& edits, const std::string& path, const Json& original, const std::string& scope) {

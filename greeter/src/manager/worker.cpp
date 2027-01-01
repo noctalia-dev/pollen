@@ -33,8 +33,11 @@ namespace greeter::manager {
       if (subject) {
         // GCC 14 has no std::format debug presentation ({:?}).
         g_autofree char* escaped = g_strescape(subject, nullptr);
+        // std::println would throw on a closed stderr and lose the exit status.
+        // NOLINTNEXTLINE(modernize-use-std-print)
         std::fprintf(stderr, "pollen-login: cannot %s \"%s\": %s\n", operation, escaped, reason);
       } else {
+        // NOLINTNEXTLINE(modernize-use-std-print)
         std::fprintf(stderr, "pollen-login: cannot %s: %s\n", operation, reason);
       }
       ::_exit(status);

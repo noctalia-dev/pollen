@@ -359,7 +359,7 @@ void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& ed
             {.text = i18n::tr("desktop-widgets.editor.save-failed"), .color = colorSpecFromRole(ColorRole::Error)}
         ),
         ui::label(
-            {.text = *editor.m_saveError,
+            {.text = editor.m_saveError,
              .maxWidth = menuWidth - 2 * Style::spaceMd,
              .maxLines = 4,
              .configure = [error = *editor.m_saveError](Label& label) { label.setTooltip(error); }}
@@ -417,7 +417,7 @@ void DesktopWidgetsEditor::addWidget(const std::string& outputName, const std::s
     openFileChooser(
         {.title = i18n::tr("desktop-widgets.editor.dialogs.select-sticker-image"),
          .extensions = DirectoryScanner::imageExtensionFilter(true)},
-        [this, widget = std::move(widget)](FileChooser::Result result) mutable {
+        [this, widget = std::move(widget)](const FileChooser::Result& result) mutable {
           if (result.status == FileChooser::Status::Selected) {
             widget.settings["image_path"] = result.path.string();
             if (const auto* current = desktop_widgets::resolveStateOutput(*m_wayland, widget)) {

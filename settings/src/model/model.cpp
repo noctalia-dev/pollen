@@ -125,7 +125,7 @@ namespace pollen {
         if (const auto* flag = std::get_if<bool>(&value)) {
           return std::ranges::contains(c.values, *flag ? "true" : "false");
         }
-        const auto number = std::get_if<int>(&value);
+        const auto* const number = std::get_if<int>(&value);
         return number && std::ranges::contains(c.values, std::to_string(*number));
       };
       return (s.widget->any.empty() || std::ranges::any_of(s.widget->any, matches))

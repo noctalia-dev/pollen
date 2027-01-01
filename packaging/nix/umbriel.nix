@@ -36,14 +36,18 @@ stdenv.mkDerivation {
       ../../VERSION
       ../../meson.build
       ../../meson.options
-      ../../protocols/ipc/lock.h
-      ../../protocols/wayland
       ../../brand/logo
+      ../../toolkit
+      ../../protocols/ipc
+      ../../protocols/wayland
+      ../../protocols/pollen-desktop-ipc
+      ../../protocols/shell-completion
       ../../umbriel
     ];
   };
   nativeBuildInputs = pollen-toolkit.nativeBuildInputs ++ [ makeBinaryWrapper ];
   buildInputs = [
+    pollen-toolkit
     wayland
     wayland-protocols
     wlroots_0_20
@@ -65,12 +69,14 @@ stdenv.mkDerivation {
     tomlplusplus
     nlohmann_json
   ]
+  ++ pollen-toolkit.uiDependencies
   ++ lib.optional stdenv.hostPlatform.isGnu jemalloc;
   mesonBuildType = "release";
   mesonFlags = [
     "-Dauto_features=disabled"
     "-Dumbriel=enabled"
     "-Dtests=disabled"
+    "-Dtoolkit_libdir=${pollen-toolkit}/lib/pollen"
     "-Dumbriel_harness=disabled"
     "-Dumbriel_lcms2=enabled"
     (lib.mesonEnable "jemalloc" stdenv.hostPlatform.isGnu)
@@ -85,16 +91,7 @@ stdenv.mkDerivation {
     substituteInPlace "$out/share/wayland-sessions/umbriel.desktop" \
       --replace-fail 'Icon=umbriel' "Icon=$out/share/icons/hicolor/scalable/apps/umbriel.svg" \
       --replace-fail 'Exec=start-umbriel' "Exec=$out/bin/start-umbriel"
-    $out/bin/umbriel completions bash | install -Dm644 /dev/stdin $out/share/bash-completion/completions/umbriel
-    $out/bin/umbriel completions zsh | install -Dm644 /dev/stdin $out/share/zsh/site-functions/_umbriel
-    $out/bin/umbriel completions fish | install -Dm644 /dev/stdin $out/share/fish/vendor_completions.d/umbriel.fish
-    # Overview launches the matching toolkit's umbriel-app-icon by name.
-    wrapProgram "$out/bin/umbriel" --prefix PATH : "${
-      lib.makeBinPath [
-        xwayland
-        pollen-toolkit
-      ]
-    }"
+    wrapProgram "$out/bin/umbriel" --prefix PATH : "${lib.makeBinPath [ xwayland ]}"
   '';
   passthru.providedSessions = [ "umbriel" ];
   meta = {

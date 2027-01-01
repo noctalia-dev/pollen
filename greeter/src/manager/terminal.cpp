@@ -12,6 +12,7 @@
 #include <linux/kd.h>
 #include <linux/vt.h>
 #include <poll.h>
+#include <print>
 #include <sstream>
 #include <string_view>
 #include <sys/file.h>
@@ -141,7 +142,7 @@ namespace greeter::manager {
 
   bool Terminal::claim(int vt) {
     const auto failed = [vt](const char* operation) {
-      std::fprintf(stderr, "pollen-login: tty%d: %s: %s\n", vt, operation, std::strerror(errno));
+      std::println(stderr, "pollen-login: tty{}: {}: {}", vt, operation, std::strerror(errno));
       return false;
     };
     g_autofd int fd = openTerminal(vt, O_NONBLOCK);
@@ -156,7 +157,7 @@ namespace greeter::manager {
       return failed("cannot query active terminal");
     }
     if (active != vt) {
-      std::fprintf(stderr, "pollen-login: cannot claim tty%d while tty%d is active\n", vt, active);
+      std::println(stderr, "pollen-login: cannot claim tty{} while tty{} is active", vt, active);
       return false;
     }
     if (::ioctl(fd, TIOCSCTTY, 0) < 0) {

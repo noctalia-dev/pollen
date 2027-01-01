@@ -307,7 +307,7 @@ namespace pollen {
   }
 
   const Value* Model::widgetOverride(std::string_view name, const std::string& id, bool underlying) const {
-    if (auto* widget = scopedWidget(name)) {
+    if (const auto* widget = scopedWidget(name)) {
       const auto& values = underlying ? widget->fileValues : widget->values;
       if (auto it = values.find(id); it != values.end()) {
         return &it->second;
@@ -334,14 +334,14 @@ namespace pollen {
       }
       return field.initial;
     }
-    if (auto* value = widgetOverride(m_selectedWidget, field.id, underlying)) {
+    if (const auto* value = widgetOverride(m_selectedWidget, field.id, underlying)) {
       return *value;
     }
     return field.inheritsFrom.empty() ? field.initial : get(field.inheritsFrom);
   }
 
   bool Model::widgetEnabled(std::string_view name) const {
-    auto* enabled = widgetOverride(name, "widget." + widgetType(name) + ".enabled", false);
+    const auto* enabled = widgetOverride(name, "widget." + widgetType(name) + ".enabled", false);
     return !enabled || *enabled != Value{false};
   }
 
@@ -461,7 +461,7 @@ namespace pollen {
   }
 
   bool Model::canResetWidget() const {
-    auto* widget = scopedWidget(m_selectedWidget);
+    const auto* widget = scopedWidget(m_selectedWidget);
     return widget && (m_barScope.empty() || editableScope()) && widget->canReset();
   }
 
@@ -544,7 +544,7 @@ namespace pollen {
       return it == m_pluginSettings.end() ? BarEdit::Unsupported : find(it->second.fields);
     }
     if (field.storage == Storage::Widget) {
-      auto* widget = scopedWidget(m_selectedWidget);
+      const auto* widget = scopedWidget(m_selectedWidget);
       return widget ? find(widget->fields) : std::nullopt;
     }
     const auto& bar = surfaceProfile();
@@ -605,7 +605,7 @@ namespace pollen {
 
   bool Model::inherited(const Setting& s) const {
     if (s.storage == Storage::Widget && !m_barScope.empty()) {
-      auto* widget = scopedWidget(m_selectedWidget);
+      const auto* widget = scopedWidget(m_selectedWidget);
       return !widget || !widget->values.contains(s.id);
     }
     const auto& overrides = surfaceProfile().overrides;
@@ -619,7 +619,7 @@ namespace pollen {
     }
     auto& bar = m_bars[m_bar];
     auto& values = m_barScope.empty() ? bar.base : bar.overrides.at(m_barScope);
-    if (auto* file = bar.fileValue(m_barScope, s.id)) {
+    if (const auto* file = bar.fileValue(m_barScope, s.id)) {
       values[s.id] = *file;
     } else if (m_barScope.empty()) {
       values[s.id] = s.initial;

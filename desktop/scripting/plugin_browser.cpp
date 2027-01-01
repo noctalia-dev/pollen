@@ -159,7 +159,7 @@ namespace scripting {
       }
     }
     const bool queued = ScriptIoPool::instance().post([next, reconcile, generations = std::move(generations),
-                                                       fetched = std::move(fetched)]() mutable {
+                                                       fetched = std::move(fetched)] mutable {
       using Clock = Snapshot::Clock;
       const auto now = Clock::now();
       Snapshot::Freshness fresh;
@@ -207,7 +207,7 @@ namespace scripting {
       });
       result.catalogId = StringUtils::generateUuid();
       DeferredCall::callLater([target = std::weak_ptr(next), result = std::move(result),
-                               fresh = std::move(fresh)]() mutable {
+                               fresh = std::move(fresh)] mutable {
         if (auto snapshot = target.lock()) {
           snapshot->result = std::move(result);
           snapshot->fetched = std::move(fresh);

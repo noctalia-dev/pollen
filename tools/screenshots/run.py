@@ -7,9 +7,8 @@ Each group is a function in scenes.py. To add a screenshot, call session.shot("n
 assets/name.webp from a docs page. Nothing is written unless every requested group succeeds.
 services.py makes up the hardware, music and weather that the desktop shows.
 
-Every group runs in a headless Umbriel inside a sandbox with its own home, session bus and processes. Build Pollen,
-Umbriel and the share picker in release mode first; installed copies are never used, and a debug build of Pollen shows an
-extra icon in the bar.
+Every group runs in a headless Umbriel inside a sandbox with its own home, session bus and processes. Run
+`just build release` first; installed copies are never used, and a debug build shows an extra icon in the bar.
 Needs bwrap, dbus-run-session, dbus-daemon, grim, wtype, wlrctl, foot, PipeWire, WirePlumber, dbus-python, PyGObject and
 Pillow with WebP.
 """
@@ -36,7 +35,7 @@ TOOLS = ("bwrap", "dbus-run-session", "dbus-daemon", "grim", "wtype", "wlrctl", 
 def capture(args, group, out):
     """Run one group in the sandbox and return its images."""
     env = {
-        "PATH": f"{args.build}/toolkit:{args.build}/desktop:/usr/local/bin:/usr/bin:/bin",
+        "PATH": f"{args.build}/desktop:/usr/local/bin:/usr/bin:/bin",
         "LANG": "C.UTF-8",
         "TZ": "UTC",
         "HOME": HOME,
@@ -70,12 +69,12 @@ def capture(args, group, out):
     for hidden in ("/home", "/root", "/run", "/tmp", "/mnt"):
         command += ["--tmpfs", hidden]
     # Uninstalled builds read their assets from the source trees.
-    for tree in sorted({ROOT, args.build, args.umbriel.parents[1], args.picker.parents[1], args.wallpapers}):
+    for tree in sorted({ROOT, args.build, args.wallpapers}):
         if tree.exists():
             command += ["--ro-bind", tree, tree]
     command += ["--bind", out, SCRATCH, "--bind", out / "home", HOME, "--chdir", SCRATCH, "dbus-run-session", "--"]
     command += [sys.executable, "-B", ROOT / "tools/screenshots/scenes.py", group]
-    command += [args.build, args.umbriel, args.picker, args.wallpapers]
+    command += [args.build, args.wallpapers]
     log = out / "log"
     with log.open("wb") as output:
         try:
@@ -91,12 +90,6 @@ def capture(args, group, out):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--build", default="build-release", help="Pollen build folder (default: %(default)s)")
-    parser.add_argument("--umbriel", default="../umbriel/build-release/umbriel", help="default: %(default)s")
-    parser.add_argument(
-        "--picker",
-        default="../xdg-desktop-portal-umbriel/build-release/umbriel-share-picker",
-        help="default: %(default)s",
-    )
     parser.add_argument("--wallpapers", default="../pollen-wallpapers", help="default: %(default)s")
     parser.add_argument("--out", help="put every image here instead of where the docs and website use it")
     parser.add_argument("groups", nargs="*", metavar="GROUP", help=f"{', '.join(scenes.GROUPS)}; default: all")
@@ -104,14 +97,10 @@ def main():
     if unknown := set(args.groups) - set(scenes.GROUPS):
         parser.error(f"unknown groups: {', '.join(sorted(unknown))}")
     groups = list(dict.fromkeys(args.groups)) or list(scenes.GROUPS)
-    for name in ("build", "umbriel", "picker", "wallpapers"):
+    for name in ("build", "wallpapers"):
         setattr(args, name, (ROOT / getattr(args, name)).resolve())
 
-    needed = {args.umbriel}
-    for group in groups:
-        needed |= {args.build / program for program in scenes.GROUPS[group].programs}
-    if "portal" in groups:
-        needed.add(args.picker)
+    needed = {args.build / program for group in groups for program in (scenes.UMBRIEL, *scenes.GROUPS[group].programs)}
     if missing := [str(path) for path in sorted(needed) if not (path.is_file() and os.access(path, os.X_OK))]:
         parser.error(f"build these first: {', '.join(missing)}")
     if set(groups) != {"luciole"} and not args.wallpapers.is_dir():

@@ -6,6 +6,7 @@
 #include "ui/ui_parts.h"
 
 #include <algorithm>
+#include <format>
 
 namespace pollen {
   using namespace parts;
@@ -142,7 +143,8 @@ namespace pollen {
           chips->addChild(reorderChip(
               lane, i, pair ? width / 2 : width, pair ? height : height + 4 * Style::focusRingWidth,
               pair ? FlexDirection::Horizontal : FlexDirection::Vertical, known ? entry->icon : "puzzle",
-              known && entry->available ? name : kind + " · " + name, name + " · " + kind, toggle, std::move(actions)
+              known && entry->available ? name : std::format("{} · {}", kind, name), std::format("{} · {}", name, kind),
+              toggle, std::move(actions)
           ));
         }
         section->addChild(std::move(chips));

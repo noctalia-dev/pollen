@@ -130,7 +130,7 @@ bool ScreenFrame::onPointerEvent(const PointerEvent& event) {
     return false;
   }
   for (auto& [output, frame] : m_frames) {
-    const auto edge = std::ranges::find(frame.edges, target, [](const Edge& e) { return e.surface.wlSurface(); });
+    auto* const edge = std::ranges::find(frame.edges, target, [](const Edge& e) { return e.surface.wlSurface(); });
     if (edge == frame.edges.end()) {
       continue;
     }

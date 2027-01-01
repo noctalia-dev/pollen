@@ -22,7 +22,6 @@ stdenv.mkDerivation {
       ../../protocols/ipc
       ../../protocols/wayland
       ../../protocols/umbriel-ipc
-      ../../protocols/pollen-desktop-ipc
       ../../portal
     ];
   };

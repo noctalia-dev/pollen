@@ -417,7 +417,7 @@ namespace pollen {
     content.addChild(std::move(sections));
   }
 
-  void WidgetsEditor::chooseMembers(std::string lane) {
+  void WidgetsEditor::chooseMembers(const std::string& lane) {
     const auto& model = m_host.model;
     m_host.dialogs.open([this, lane, items = std::make_shared<const StringList>(std::get<StringList>(model.get(lane))),
                          bar = model.surfaceProfile().name, scope = model.monitorScope(),
@@ -892,7 +892,7 @@ namespace pollen {
         header.push_back(&field);
       } else if (field.group == "essential") {
         essentials.push_back(&field);
-      } else if (auto it = std::ranges::find(order, field.group); it != order.end()) {
+      } else if (const auto* it = std::ranges::find(order, field.group); it != order.end()) {
         shared[static_cast<std::size_t>(it - order.begin())].push_back(&field);
       } else {
         auto section =

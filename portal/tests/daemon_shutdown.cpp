@@ -204,7 +204,9 @@ namespace {
             .onInterface("org.freedesktop.DBus.Properties")
             .withArguments(std::string{kInterface}, std::string{"version"})
             .storeResultsTo(version);
-        require(version.get<uint32_t>() == 1, "unexpected shortcut portal version");
+        // Version 2 adds the shortcuts editor, which may be installed on the test machine.
+        const auto reported = version.get<uint32_t>();
+        require(reported == 1 || reported == 2, "unexpected shortcut portal version");
         return true;
       } catch (const sdbus::Error&) {
         return false;

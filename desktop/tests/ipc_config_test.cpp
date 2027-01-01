@@ -577,7 +577,7 @@ max = 4
     monitor.widgets["tray"].settings["pinned"] = std::vector<std::string>{"local"};
     monitor.widgets["dock"].settings["enabled"] = true;
     pollen::desktop::config::applyBarMonitorOverride(base, monitor);
-    base.groups.front().members.push_back("tray");
+    base.groups.front().members.emplace_back("tray");
     base.groups.front().padding = 11;
     const auto groupedTray = tray::resolvedTrayOptions(config.config(), base, "tray");
     TEST_CHECK(groupedTray.options.panelGridColumns == 5);

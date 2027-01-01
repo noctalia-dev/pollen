@@ -36,7 +36,7 @@ test('image_codecs',
 
 # A fake compositor drives the text-input protocol through a socket pair.
 _toolkit_text_input_server_h = custom_target('text-input-test-server-header',
-  input: '../protocols/text-input-unstable-v3.xml',
+  input: '../../protocols/wayland/text-input-unstable-v3.xml',
   output: 'text-input-test-server-protocol.h',
   command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'],
 )

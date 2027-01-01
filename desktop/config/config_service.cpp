@@ -963,7 +963,7 @@ ConfigService::applyOverridesJson(const nlohmann::json& set, const nlohmann::jso
       if (!parts) {
         return std::unexpected(parts.error());
       }
-      // Resetting the last field must not delete a Settings-created bar or monitor (desktop_schema_test).
+      // Resetting the last field must not delete a Settings-created bar or monitor (desktop_live_test).
       pollen::desktop::config::eraseOverridePath(candidateOverrides, *parts, overridePreserveDepthForPath(*parts));
     }
   }

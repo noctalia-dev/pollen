@@ -163,7 +163,7 @@ namespace umbriel {
             }
         ),
         m_effectSelections(
-            m_registry, m_desktopOutputs, m_effects, m_stateEvents,
+            m_registry, m_desktopOutputs, m_stateEvents,
             [this](const wlr_output* output) { return m_captureSessions->captures(output); }
         ),
         m_animations({

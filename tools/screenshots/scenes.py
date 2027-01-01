@@ -15,6 +15,8 @@ from PIL import Image, ImageChops, ImageDraw
 HERE = Path(__file__).resolve().parent
 OUTPUT = "HEADLESS-1"
 CORNER = 12
+UMBRIEL = "umbriel/umbriel"
+PICKER = "portal/umbriel-share-picker"
 UMBRIEL_CONFIG = """
 [general]
 show_cheatsheet = false
@@ -75,9 +77,9 @@ foreground={{ colors.terminal_foreground.default.hex_stripped }}
 
 
 class Session:
-    def __init__(self, size, build, umbriel, picker, wallpapers):
-        self.size, self.build, self.umbriel, self.picker = size, build, umbriel, picker
-        self.wallpapers = wallpapers
+    def __init__(self, size, build, wallpapers):
+        self.size, self.build, self.wallpapers = size, build, wallpapers
+        self.umbriel = build / UMBRIEL
         self.home = Path(os.environ["HOME"])
         self.config = Path(os.environ["XDG_CONFIG_HOME"])
         self.pictures = self.home / "Pictures"
@@ -366,10 +368,9 @@ def portal(session):
     width, height = session.size
     output = {"name": OUTPUT, "title": "Desktop", "width": width, "height": height, "focused": True}
     request = {"types": ["monitor", "window"], "region": True, "outputs": [output], "windows": windows}
-    os.environ["UMBRIEL_PICKER_ASSETS_DIR"] = str(session.picker.parents[1] / "lib/assets")
 
     def ask():
-        picker = session.spawn(session.picker, stdin=subprocess.PIPE)
+        picker = session.spawn(session.build / PICKER, stdin=subprocess.PIPE)
         picker.stdin.write(json.dumps(request).encode())
         picker.stdin.close()
 
@@ -401,7 +402,7 @@ GROUPS = {
     "umbriel": Group(umbriel, (*DESKTOP, "luciole/luciole", "settings/pollen-settings")),
     "desktop": Group(desktop, DESKTOP),
     "settings": Group(settings, (*DESKTOP, "settings/pollen-settings")),
-    "portal": Group(portal, (*DESKTOP, "luciole/luciole")),
+    "portal": Group(portal, (*DESKTOP, "luciole/luciole", PICKER)),
     "website": Group(website, DESKTOP, folder="website/static/images", size=(1280, 720)),
 }
 

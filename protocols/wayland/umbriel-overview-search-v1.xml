@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <protocol name="umbriel_overview_search_v1">
+  <copyright>
+    Copyright 2026 Umbriel Authors
+    SPDX-License-Identifier: MIT
+  </copyright>
   <interface name="umbriel_overview_search_v1" version="1">
     <description summary="start a shell search from the overview">
       One shell may receive unbound input while the workspace overview or

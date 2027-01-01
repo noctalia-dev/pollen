@@ -12,8 +12,8 @@ or `nix build .#pinentry-pollen`. Each links against the toolkit. Build the logi
 
 Build the compositor with `nix build .#umbriel` and its portal backend with
 `nix build .#xdg-desktop-portal-umbriel`. The compositor wrapper puts Xwayland
-and the matching toolkit’s `umbriel-app-icon` on `PATH`. The share picker and
-shortcut editor link against that same toolkit.
+on `PATH`. Its icon helper, the share picker and the shortcut editor link
+against the matching toolkit.
 
 Both components are in the default `nix develop` shell. For a component-only
 build, use `nix develop .#umbriel` or `nix develop .#xdg-desktop-portal-umbriel`,

@@ -47,7 +47,8 @@ foreach _toolkit_p : [
     wayland_protocols_dir / 'staging/fractional-scale/fractional-scale-v1.xml'],
   ['viewporter',
     wayland_protocols_dir / 'stable/viewporter/viewporter.xml'],
-  ['text-input-unstable-v3', files('protocols/text-input-unstable-v3.xml')],
+  ['text-input-unstable-v3', files('../protocols/wayland/text-input-unstable-v3.xml')],
+  # Without upstream's get_tablet_tool_v2, whose generated code needs the tablet protocol.
   ['cursor-shape-v1', files('protocols/cursor-shape-v1.xml')],
 ]
   _toolkit_h = custom_target(_toolkit_p[0] + '-client-header',
@@ -321,14 +322,6 @@ toolkit_dep = declare_dependency(
   dependencies: _toolkit_dependencies,
   include_directories: _toolkit_inc,
   sources: toolkit_protocol_headers,
-)
-
-executable('umbriel-app-icon', 'icons/app_icon_main.cpp',
-  dependencies: [toolkit_dep, pollen_desktop_ipc_dep],
-  cpp_args: pollen_cpp_args,
-  install: true,
-  install_tag: 'pollen-toolkit',
-  install_rpath: toolkit_install_dir,
 )
 
 install_subdir('assets',

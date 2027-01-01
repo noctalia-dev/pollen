@@ -55,7 +55,6 @@ let
           grim
           imagemagick
           jq
-          pollen-toolkit
           wl-clipboard
           xwayland
         ]
@@ -78,7 +77,10 @@ in
     umbriel
     xdg-desktop-portal-umbriel
   ];
-  umbriel = shell "umbriel" [ umbriel ];
+  umbriel = shell "umbriel" [
+    pollen-toolkit
+    umbriel
+  ];
   xdg-desktop-portal-umbriel = shell "portal" [
     pollen-toolkit
     xdg-desktop-portal-umbriel

@@ -448,10 +448,11 @@ namespace pollen::desktop::config {
       if (widgets == nullptr) {
         return;
       }
+      const std::string prefix = monitor + "widget.";
       for (const auto& [name, node] : *widgets) {
         const auto* tbl = node.as_table();
         const std::string nameStr(name.str());
-        const std::string base = monitor + "widget." + nameStr;
+        const std::string base = prefix + nameStr;
         if (tbl == nullptr) {
           schema::warnWrongType(diag, base, node, "a table");
           continue;

@@ -43,7 +43,7 @@ namespace shell::reorder {
     m_input.setCursorShapeCallback(std::move(cursor));
     m_controller.setOverlayRoot(m_preview);
     m_controller.setScale(scale);
-    m_controller.setDropCallback([this](std::string, std::string payload, std::string value) {
+    m_controller.setDropCallback([this](const std::string&, const std::string& payload, const std::string& value) {
       m_pending = Move{m_sources[std::stoul(payload)].item.position, m_zones[std::stoul(value)].position};
     });
   }

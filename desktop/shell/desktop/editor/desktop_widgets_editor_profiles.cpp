@@ -163,9 +163,9 @@ void DesktopWidgetsEditor::buildProfileControls(OverlaySurface& surface, Node& m
     menu.addChild(std::move(actions));
     return;
   }
-  const auto key = action == ToolbarMenu::Create ? "desktop-widgets.editor.profiles.create"
-      : action == ToolbarMenu::Duplicate         ? "desktop-widgets.editor.profiles.duplicate"
-                                                 : "desktop-widgets.editor.profiles.rename";
+  const auto* const key = action == ToolbarMenu::Create ? "desktop-widgets.editor.profiles.create"
+      : action == ToolbarMenu::Duplicate                ? "desktop-widgets.editor.profiles.duplicate"
+                                                        : "desktop-widgets.editor.profiles.rename";
   menu.addChild(caption(key));
   auto name = ui::input({
       .placeholder = i18n::tr("desktop-widgets.editor.profiles.name"),

@@ -7,6 +7,7 @@ function __@function@_complete
         case 0
             string join \n -- $lines
         case 2 3
+            set -q lines[1]; and string join \n -- $lines
             set -l prefix (string match -r '^--[^=]+=' -- "$current")
             set -l value (string replace -r '^--[^=]+=' '' -- "$current")
             if test $code -eq 2

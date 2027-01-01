@@ -26,5 +26,5 @@ namespace pollen::desktop::theme {
   std::vector<CommunityApp> parseCommunityTemplates(std::string_view json);
   std::string communityInventory(const CommunityApp& app);
   std::string communityFileUrl(std::string_view id, std::string_view name);
-  ipc::community::TemplateReview reviewCommunityTemplate(const CommunityApp& app, std::string_view toml);
+  ipc::community::TemplateReview reviewCommunityTemplate(const CommunityApp& app, std::string_view manifest);
 } // namespace pollen::desktop::theme

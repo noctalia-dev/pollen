@@ -589,7 +589,7 @@ namespace {
     const auto shortVideo = fixture.root / "single-frame.mp4";
     command(
         {"ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=96x48:r=30", "-frames:v", "1", "-c:v",
-         "libx264", "-threads", "1", "-preset", "ultrafast", shortVideo.native()}
+         "mpeg4", "-threads", "1", shortVideo.native()}
     );
     const auto longGop = fixture.root / "long-gop.mp4";
     command(
@@ -604,11 +604,9 @@ namespace {
          "-frames:v",
          "60",
          "-c:v",
-         "libx264",
+         "mpeg4",
          "-threads",
          "1",
-         "-preset",
-         "veryfast",
          "-g",
          "120",
          "-keyint_min",

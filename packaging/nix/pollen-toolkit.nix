@@ -50,8 +50,6 @@ stdenv.mkDerivation {
       ../../VERSION
       ../../meson.build
       ../../meson.options
-      ../../protocols/ipc
-      ../../protocols/pollen-desktop-ipc
       ../../protocols/wayland
       ../../third_party
       ../../toolkit

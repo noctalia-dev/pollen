@@ -10,7 +10,7 @@
 
 namespace pollen {
   // Generated variants can share a label. Prefer the selected ID, then the inherited one.
-  // Break ties by directory ID so filesystem order never changes a choice (cursors_test, desktop_schema_test).
+  // Break ties by directory ID so filesystem order never changes a choice (cursors_test, desktop_live_test).
   inline void addThemeChoice(
       std::map<std::string, std::string>& choices, const std::string& label, const std::string& id,
       std::string_view selected, std::string_view system

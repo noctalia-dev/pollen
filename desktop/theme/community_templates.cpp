@@ -140,7 +140,7 @@ namespace pollen::desktop::theme {
         if (!isGtkTemplate(toolkit) || !safeTemplateId(id) || !input.ends_with(".css")) {
           return false;
         }
-        for (auto field : {"output_path", "requires_path", "reload"}) {
+        for (const auto* field : {"output_path", "requires_path", "reload"}) {
           if (table.contains(field)) {
             return false;
           }

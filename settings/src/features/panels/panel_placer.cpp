@@ -346,7 +346,7 @@ namespace pollen {
 
   void PanelPlacer::add(Flex& content) {
     const auto& highlight = m_page.navigation.highlight();
-    const auto linked = std::ranges::find_if(panelInfos, [&](const PanelInfo& panel) {
+    const auto* const linked = std::ranges::find_if(panelInfos, [&](const PanelInfo& panel) {
       return highlight == panel.placement() || highlight == panel.position() || highlight == panel.nearClick();
     });
     if (linked != panelInfos.end()) {

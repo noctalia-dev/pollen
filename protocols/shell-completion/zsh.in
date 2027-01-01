@@ -1,0 +1,45 @@
+#compdef @program@
+
+_@program@() {
+    local -a args lines values displays
+    local line value description code=0 ret=1
+    args=("${(@Q)words[2,CURRENT]}")
+    # `(Q)` leaves a quote that is still open at the cursor.
+    if [[ -n $compstate[quote] ]]; then
+        if [[ $args[-1] == $compstate[quote]* ]]; then
+            args[-1]=${args[-1]#$compstate[quote]}
+        else
+            args[-1]=${args[-1]%$compstate[quote]}
+        fi
+    fi
+    lines=("${(@f)$(@program@ complete -- "${args[@]}" 2>/dev/null)}") || code=$?
+    [[ $code == [023] ]] || return 1
+    for line in "${lines[@]}"; do
+        [[ -n $line ]] || continue
+        value=${line%%$'\t'*}
+        if [[ $value == *: ]]; then
+            compadd -S '' -- "$value" && ret=0
+            continue
+        fi
+        description=''
+        [[ $line == *$'\t'* ]] && description=${line#*$'\t'}
+        # `_describe` splits both arrays at an unescaped `:`.
+        values+=("${value//:/\\:}")
+        displays+=("${value//:/\\:}:$description")
+    done
+    if (( ${#values} )); then
+        _describe -V '@program@' displays values && ret=0
+    fi
+    if (( code )); then
+        compset -P '--[^=]##='
+        if (( code == 2 )); then _path_files; else _command_names; fi && ret=0
+    fi
+    return ret
+}
+
+# Complete when autoloaded as a function. An eval outside one can only register it.
+if [[ $funcstack[1] == _@program@ ]]; then
+    _@program@ "$@"
+elif (( $+functions[compdef] )); then
+    compdef _@program@ @program@
+fi

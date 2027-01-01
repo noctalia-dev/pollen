@@ -34,6 +34,14 @@ configure_file(
   output: 'umbriel_data_dir.h',
   configuration: _umbriel_data_dir_config,
 )
+_umbriel_app_icon_paths = configuration_data()
+_umbriel_app_icon_paths.set_quoted('UMBRIEL_BIN_DIR', get_option('prefix') / get_option('bindir'))
+_umbriel_app_icon_paths.set_quoted('UMBRIEL_LIBEXEC_DIR', get_option('prefix') / get_option('libexecdir'))
+configure_file(
+  input: 'src/overview/app_icon_paths.h.in',
+  output: 'umbriel_app_icon_paths.h',
+  configuration: _umbriel_app_icon_paths,
+)
 _umbriel_init_system = get_option('umbriel_init')
 _umbriel_systemd_session_services = _umbriel_init_system in ['all', 'systemd']
 _umbriel_dinit_session_services = _umbriel_init_system in ['all', 'dinit']
@@ -414,13 +422,13 @@ umbriel_pointer_warp_protocol_c = custom_target(
 
 umbriel_text_input_client_h = custom_target(
   'text-input-unstable-v3-client-protocol.h',
-  input: wayland_protocols_dir / 'unstable/text-input/text-input-unstable-v3.xml',
+  input: '../protocols/wayland/text-input-unstable-v3.xml',
   output: 'text-input-unstable-v3-client-protocol.h',
   command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
 )
 umbriel_text_input_client_c = custom_target(
   'text-input-unstable-v3-client-protocol.c',
-  input: wayland_protocols_dir / 'unstable/text-input/text-input-unstable-v3.xml',
+  input: '../protocols/wayland/text-input-unstable-v3.xml',
   output: 'text-input-unstable-v3-client-protocol.c',
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
 )
@@ -828,13 +836,13 @@ umbriel_output_mgmt_client_c = custom_target(
 
 umbriel_virtual_pointer_client_h = custom_target(
   'wlr-virtual-pointer-unstable-v1-client-protocol.h',
-  input: 'protocols/wlr-virtual-pointer-unstable-v1.xml',
+  input: '../protocols/wayland/wlr-virtual-pointer-unstable-v1.xml',
   output: 'wlr-virtual-pointer-unstable-v1-client-protocol.h',
   command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
 )
 umbriel_virtual_pointer_client_c = custom_target(
   'wlr-virtual-pointer-unstable-v1-protocol.c',
-  input: 'protocols/wlr-virtual-pointer-unstable-v1.xml',
+  input: '../protocols/wayland/wlr-virtual-pointer-unstable-v1.xml',
   output: 'wlr-virtual-pointer-unstable-v1-protocol.c',
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
 )
@@ -1430,6 +1438,7 @@ else
 endif
 
 _umbriel_core_deps = [
+  shell_completion_dep,
   _umbriel_libeis_dep,
   umbrielfx_dep,
   umbriel_wlroots_dep,
@@ -1520,11 +1529,21 @@ umbriel_exe = executable(
   install_tag: 'umbriel',
 )
 
+# Loads themed icons outside the compositor, which must not stall or crash on an icon file.
+_umbriel_app_icon = executable('umbriel-app-icon', 'app_icon/main.cpp',
+  dependencies: [toolkit_dep, pollen_desktop_ipc_dep],
+  cpp_args: pollen_cpp_args,
+  install: true,
+  install_dir: get_option('libexecdir'),
+  install_rpath: toolkit_install_dir,
+  install_tag: 'umbriel',
+)
+
 # Unit tests and the harness clients check.sh drives.
 if build_tests
   subdir('tests')
   alias_target('unit-tests', umbriel_unit_test_targets)
-  alias_target('harness-clients', umbriel_harness_client_targets)
+  alias_target('harness-clients', umbriel_harness_client_targets, _umbriel_app_icon)
 endif
 
 install_data(

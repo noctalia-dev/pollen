@@ -122,7 +122,6 @@ pollen_msg_exe = executable('pollen-msg',
   install_tag: 'pollen-desktop',
 )
 
-subdir('cli/completions')
 
 install_data('assets/pollen.portal',
   install_dir: get_option('datadir') / 'xdg-desktop-portal' / 'portals',
@@ -613,6 +612,7 @@ if _desktop_git.found()
     command: [_desktop_git, 'describe', '--tags', '--always', '--dirty=-dirty', '--abbrev=12'],
     fallback: 'unknown',
   )
+  generated_headers += _desktop_revision
 else
   _desktop_revision = configure_file(
     input: 'app/git_revision.h.in',
