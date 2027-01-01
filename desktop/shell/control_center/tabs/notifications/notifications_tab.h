@@ -36,6 +36,11 @@ public:
   bool handleKey(std::uint32_t sym, std::uint32_t modifiers, bool pressed, bool preedit) override;
 
 private:
+  struct PendingRemoval {
+    NotificationDisplayItem item;
+    std::vector<uint32_t> ids;
+  };
+
   void onPanelCardOpacityChanged(float opacity) override;
   void doLayout(Renderer& renderer, float contentWidth, float bodyHeight) override;
   void doUpdate(Renderer& renderer) override;
@@ -45,9 +50,10 @@ private:
   void removeNotificationEntry(uint32_t id);
   void removeGroupEntries(const std::string& key);
   void requestItemRemoval(const NotificationDisplayItem& item);
-  void applyRemoval(const NotificationDisplayItem& item);
-  void commitRemovals(const std::vector<NotificationDisplayItem>& items, bool refreshPanel);
-  std::vector<NotificationDisplayItem> takePendingRemovals();
+  [[nodiscard]] std::vector<uint32_t> removalIdsFor(const NotificationDisplayItem& item) const;
+  void applyRemoval(const PendingRemoval& removal);
+  void commitRemovals(const std::vector<PendingRemoval>& removal, bool refreshPanel);
+  std::vector<PendingRemoval> takePendingRemovals();
   void finishPendingRemovals(bool refreshPanel);
   void onRowExitFinished(std::uint64_t key);
   void toggleDoNotDisturb();
@@ -78,7 +84,9 @@ private:
   Segmented* m_filter = nullptr;
   AnimationManager::Id m_fade = 0;
   AnimationManager::Id m_clearAllAnim = 0;
-  std::unordered_map<std::uint64_t, NotificationDisplayItem> m_pendingRemovals;
+  std::unordered_map<std::uint64_t, PendingRemoval> m_pendingRemovals;
   std::unordered_set<std::uint64_t> m_activeExits;
+  std::vector<uint32_t> m_clearAllActiveIds;
+  std::vector<uint32_t> m_clearAllHistoryIds;
   bool m_clearingAll = false;
 };

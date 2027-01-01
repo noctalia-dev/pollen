@@ -237,6 +237,18 @@ void NotificationsTab::clearAllNotifications() {
   }
   finishPendingRemovals(true);
   refreshDataSnapshot();
+  // Capture the entries Clear all owns now so notifications arriving during the slide survive.
+  m_clearAllActiveIds.clear();
+  m_clearAllHistoryIds.clear();
+  m_clearAllActiveIds.reserve(m_notifications.all().size());
+  for (const auto& notification : m_notifications.all()) {
+    m_clearAllActiveIds.push_back(notification.id);
+  }
+  m_clearAllHistoryIds.reserve(m_notifications.history().size() + m_clearAllActiveIds.size());
+  for (const auto& entry : m_notifications.history()) {
+    m_clearAllHistoryIds.push_back(entry.notification.id);
+  }
+  m_clearAllHistoryIds.insert(m_clearAllHistoryIds.end(), m_clearAllActiveIds.begin(), m_clearAllActiveIds.end());
   m_clearingAll = true;
   if (m_clearAllButton != nullptr) {
     m_clearAllButton->setEnabled(false);
@@ -290,15 +302,10 @@ void NotificationsTab::finishClearAll(bool refreshPanel) {
     m_clearAllButton->setEnabled(true);
   }
 
-  std::vector<uint32_t> activeIds;
-  activeIds.reserve(m_notifications.all().size());
-  for (const auto& notification : m_notifications.all()) {
-    activeIds.push_back(notification.id);
-  }
-  for (const uint32_t id : activeIds) {
+  for (const uint32_t id : m_clearAllActiveIds) {
     m_notifications.close(id, CloseReason::Dismissed);
   }
-  m_notifications.clearHistory();
+  m_notifications.removeHistoryEntries(m_clearAllHistoryIds);
   m_model.reset();
   if (m_list != nullptr) {
     m_list->notifyDataChanged();
@@ -356,7 +363,7 @@ void NotificationsTab::removeNotificationEntry(uint32_t id) {
   }
   NotificationDisplayItem item;
   item.notificationId = id;
-  commitRemovals({item}, true);
+  commitRemovals({PendingRemoval{.item = item, .ids = {id}}}, true);
 }
 
 void NotificationsTab::removeGroupEntries(const std::string& key) {
@@ -374,7 +381,7 @@ void NotificationsTab::removeGroupEntries(const std::string& key) {
   NotificationDisplayItem item;
   item.kind = NotificationDisplayItemKind::CollapsedGroup;
   item.groupKey = key;
-  commitRemovals({item}, true);
+  commitRemovals({PendingRemoval{.item = item, .ids = removalIdsFor(item)}}, true);
 }
 
 void NotificationsTab::requestItemRemoval(const NotificationDisplayItem& item) {
@@ -382,37 +389,67 @@ void NotificationsTab::requestItemRemoval(const NotificationDisplayItem& item) {
   if (m_pendingRemovals.contains(key)) {
     return;
   }
+  const PendingRemoval primary{.item = item, .ids = removalIdsFor(item)};
   NotificationHistoryRow* row = m_adapter != nullptr ? m_adapter->boundRow(key) : nullptr;
   if (row == nullptr || row->exitKey()) {
-    commitRemovals({item}, true);
+    commitRemovals({primary}, true);
     return;
   }
-  m_pendingRemovals.emplace(key, item);
+  m_pendingRemovals.emplace(key, primary);
   m_activeExits.insert(key);
   row->startExit(key, [this, key] { onRowExitFinished(key); });
+
+  if (item.kind != NotificationDisplayItemKind::GroupHeader) {
+    return;
+  }
+  // Mark and animate the children with the header so Delete skips the group and visible messages leave together.
+  for (const auto& child : m_model.items()) {
+    if (child.kind != NotificationDisplayItemKind::GroupChild
+        || !std::ranges::contains(primary.ids, child.notificationId)) {
+      continue;
+    }
+    const std::uint64_t childKey = NotificationHistoryAdapter::itemKeyFor(child);
+    if (m_pendingRemovals.contains(childKey)) {
+      continue;
+    }
+    m_pendingRemovals.emplace(childKey, PendingRemoval{.item = child, .ids = {}});
+
+    NotificationHistoryRow* childRow = m_adapter->boundRow(childKey);
+    if (childRow == nullptr || childRow->exitKey()) {
+      continue;
+    }
+    m_activeExits.insert(childKey);
+    childRow->startExit(childKey, [this, childKey] { onRowExitFinished(childKey); });
+  }
 }
 
-void NotificationsTab::applyRemoval(const NotificationDisplayItem& item) {
+std::vector<uint32_t> NotificationsTab::removalIdsFor(const NotificationDisplayItem& item) const {
   if (item.kind == NotificationDisplayItemKind::CollapsedGroup
       || item.kind == NotificationDisplayItemKind::GroupHeader) {
-    for (const uint32_t id : m_model.groupIds(item.groupKey, WallClock::now())) {
-      discard(id);
-    }
-    m_model.collapseGroup(item.groupKey);
-    return;
+    return m_model.groupIds(item.groupKey, WallClock::now());
   }
-  discard(item.notificationId);
+  return {item.notificationId};
 }
 
-void NotificationsTab::commitRemovals(const std::vector<NotificationDisplayItem>& items, bool refreshPanel) {
-  if (items.empty()) {
+void NotificationsTab::applyRemoval(const PendingRemoval& removal) {
+  for (const uint32_t id : removal.ids) {
+    discard(id);
+  }
+  if (removal.item.kind == NotificationDisplayItemKind::CollapsedGroup
+      || removal.item.kind == NotificationDisplayItemKind::GroupHeader) {
+    m_model.collapseGroup(removal.item.groupKey);
+  }
+}
+
+void NotificationsTab::commitRemovals(const std::vector<PendingRemoval>& removals, bool refreshPanel) {
+  if (removals.empty()) {
     return;
   }
-  for (const auto& item : items) {
+  for (const auto& removal : removals) {
     if (m_adapter != nullptr) {
-      m_adapter->resetExit(NotificationHistoryAdapter::itemKeyFor(item));
+      m_adapter->resetExit(NotificationHistoryAdapter::itemKeyFor(removal.item));
     }
-    applyRemoval(item);
+    applyRemoval(removal);
   }
   m_model.invalidate();
   if (m_list != nullptr) {
@@ -423,14 +460,14 @@ void NotificationsTab::commitRemovals(const std::vector<NotificationDisplayItem>
   }
 }
 
-std::vector<NotificationDisplayItem> NotificationsTab::takePendingRemovals() {
-  std::vector<NotificationDisplayItem> items;
-  items.reserve(m_pendingRemovals.size());
+std::vector<NotificationsTab::PendingRemoval> NotificationsTab::takePendingRemovals() {
+  std::vector<PendingRemoval> removals;
+  removals.reserve(m_pendingRemovals.size());
   for (auto& entry : m_pendingRemovals) {
-    items.push_back(std::move(entry.second));
+    removals.push_back(std::move(entry.second));
   }
   m_pendingRemovals.clear();
-  return items;
+  return removals;
 }
 
 void NotificationsTab::finishPendingRemovals(bool refreshPanel) {

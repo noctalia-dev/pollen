@@ -750,6 +750,31 @@ void NotificationManager::removeHistoryEntry(uint32_t id, std::optional<CloseRea
   notifyUnreadStateChangedIfNeeded(hadUnreadBefore);
 }
 
+void NotificationManager::removeHistoryEntries(const std::vector<uint32_t>& ids) {
+  m_historyCleared = true;
+  if (ids.empty() || m_history.empty()) {
+    return;
+  }
+
+  const std::unordered_set<uint32_t> removeIds(ids.begin(), ids.end());
+  const bool hadUnreadBefore = computeHasUnreadNotificationHistory();
+  const auto before = m_history.size();
+  std::erase_if(m_history, [this, &removeIds](const NotificationHistoryEntry& entry) {
+    if (!removeIds.contains(entry.notification.id)) {
+      return false;
+    }
+    emitPendingDBusClose(entry.notification.id, entry.closeReason.value_or(CloseReason::Dismissed));
+    return true;
+  });
+  if (m_history.size() == before) {
+    return;
+  }
+  ++m_changeSerial;
+  rebuildHistoryIndex();
+  schedulePersistHistory();
+  notifyUnreadStateChangedIfNeeded(hadUnreadBefore);
+}
+
 void NotificationManager::clearHistory() {
   m_historyCleared = true;
   if (m_history.empty()) {
