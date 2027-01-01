@@ -322,8 +322,7 @@ bool NotificationsTab::handleKey(std::uint32_t sym, std::uint32_t modifiers, boo
     return false;
   }
   for (const auto& item : m_model.items()) {
-    const std::uint64_t key = NotificationHistoryAdapter::itemKeyFor(item);
-    if (m_pendingRemovals.contains(key) || m_activeExits.contains(key)) {
+    if (m_pendingRemovals.contains(NotificationHistoryAdapter::itemKeyFor(item))) {
       continue;
     }
     requestItemRemoval(item);
@@ -346,8 +345,7 @@ void NotificationsTab::removeNotificationEntry(uint32_t id) {
   }
   for (const auto& item : m_model.items()) {
     if (item.notificationId == id
-        && (item.kind == NotificationDisplayItemKind::Single
-            || item.kind == NotificationDisplayItemKind::GroupChild)) {
+        && (item.kind == NotificationDisplayItemKind::Single || item.kind == NotificationDisplayItemKind::GroupChild)) {
       requestItemRemoval(item);
       return;
     }
@@ -377,18 +375,17 @@ void NotificationsTab::removeGroupEntries(const std::string& key) {
 
 void NotificationsTab::requestItemRemoval(const NotificationDisplayItem& item) {
   const std::uint64_t key = NotificationHistoryAdapter::itemKeyFor(item);
-  if (m_pendingRemovals.contains(key) || m_activeExits.contains(key)) {
+  if (m_pendingRemovals.contains(key)) {
     return;
   }
   NotificationHistoryRow* row = m_adapter != nullptr ? m_adapter->boundRow(key) : nullptr;
-  if (row == nullptr || row->isExiting()) {
+  if (row == nullptr || row->exitKey()) {
     commitRemovals({item}, true);
     return;
   }
   m_pendingRemovals.emplace(key, item);
   m_activeExits.insert(key);
   row->startExit(key, [this, key] { onRowExitFinished(key); });
-  PanelManager::instance().requestFrameTick();
 }
 
 void NotificationsTab::applyRemoval(const NotificationDisplayItem& item) {
@@ -403,7 +400,7 @@ void NotificationsTab::applyRemoval(const NotificationDisplayItem& item) {
   discard(item.notificationId);
 }
 
-void NotificationsTab::commitRemovals(std::vector<NotificationDisplayItem> items, bool refreshPanel) {
+void NotificationsTab::commitRemovals(const std::vector<NotificationDisplayItem>& items, bool refreshPanel) {
   if (items.empty()) {
     return;
   }
@@ -435,10 +432,6 @@ std::vector<NotificationDisplayItem> NotificationsTab::takePendingRemovals() {
 void NotificationsTab::finishPendingRemovals(bool refreshPanel) {
   if (m_adapter != nullptr) {
     m_adapter->resetExits();
-  }
-  if (m_pendingRemovals.empty()) {
-    m_activeExits.clear();
-    return;
   }
   m_activeExits.clear();
   commitRemovals(takePendingRemovals(), refreshPanel);

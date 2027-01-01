@@ -402,7 +402,6 @@ void NotificationHistoryRow::startExit(std::uint64_t key, std::function<void()> 
     return;
   }
 
-  m_exitActive = true;
   m_exitKey = key;
   m_exitFinished = std::move(onFinished);
   setHitTestVisible(false);
@@ -441,8 +440,7 @@ void NotificationHistoryRow::resetExit() {
     }
     m_exitAnimId = 0;
   }
-  m_exitActive = false;
-  m_exitKey = 0;
+  m_exitKey.reset();
   m_exitFinished = nullptr;
   setTranslate(0.0F, 0.0F);
   setOpacity(1.0F);

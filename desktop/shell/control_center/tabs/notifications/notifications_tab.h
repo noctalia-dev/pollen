@@ -46,7 +46,7 @@ private:
   void removeGroupEntries(const std::string& key);
   void requestItemRemoval(const NotificationDisplayItem& item);
   void applyRemoval(const NotificationDisplayItem& item);
-  void commitRemovals(std::vector<NotificationDisplayItem> items, bool refreshPanel);
+  void commitRemovals(const std::vector<NotificationDisplayItem>& items, bool refreshPanel);
   std::vector<NotificationDisplayItem> takePendingRemovals();
   void finishPendingRemovals(bool refreshPanel);
   void onRowExitFinished(std::uint64_t key);
