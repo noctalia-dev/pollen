@@ -70,13 +70,25 @@ namespace pollen {
     return nullptr;
   }
 
-  const Value& SurfaceProfile::value(const std::string& scope, const std::string& id) const {
-    if (auto it = overrides.find(scope); it != overrides.end()) {
-      if (auto entry = it->second.find(id); entry != it->second.end()) {
-        return entry->second;
+  const Value& SurfaceProfile::value(const std::string& scope, const Setting& field, bool baseline) const {
+    if (baseline) {
+      if (const auto* file = fileValue(scope, field.id)) {
+        return *file;
+      }
+      if (scope.empty()) {
+        return field.initial;
       }
     }
-    return base.at(id);
+    if (auto it = overrides.find(scope); it != overrides.end()) {
+      if (auto entry = it->second.find(field.id); !baseline && entry != it->second.end()) {
+        return entry->second;
+      }
+      // A display's own radius takes precedence over shared corners (desktop_live_test).
+      if (!field.inheritsFrom.empty() && it->second.contains(field.inheritsFrom)) {
+        return field.initial;
+      }
+    }
+    return base.at(field.id);
   }
 
   const BarGroupScope& Model::groups() const { return surfaceProfile().groupsAt(m_barScope); }
@@ -479,7 +491,7 @@ namespace pollen {
     const auto& bar = surfaceProfile();
     const auto& groups = bar.groupsAt(scope).groups;
     for (const auto& slot : barSlots) {
-      for (const auto& item : std::get<StringList>(bar.value(scope, setting(slot.id).id))) {
+      for (const auto& item : std::get<StringList>(bar.value(scope, setting(slot.id)))) {
         if (item == name || std::ranges::any_of(groups, [&](const BarGroup& group) {
               return group.token == item && std::ranges::contains(group.members, name);
             })) {

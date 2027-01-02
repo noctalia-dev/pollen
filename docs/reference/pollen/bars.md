@@ -80,11 +80,11 @@ All bars use the [shared appearance](shell.md#shell-material), even when floatin
 | `margin_opposite_edge` | int | `0` | Extra reserved space on the inward side of the bar. |
 | `padding` | int | `14` | Main-axis padding from the bar ends to the start and end sections, 0 to 80. |
 | `position` | string | `"top"` | `top`, `bottom`, `left` or `right`. |
-| `radius` | int | `12` | Base radius for all corners, 0 to 80, scaled by the interface rounding setting. |
-| `radius_bottom_left` | int | `12` | Radius of the bottom left corner. |
-| `radius_bottom_right` | int | `12` | Radius of the bottom right corner. |
-| `radius_top_left` | int | `12` | Radius of the top left corner. |
-| `radius_top_right` | int | `12` | Radius of the top right corner. |
+| `radius` | int |  | Fixed corner radius in logical pixels, 0 to 80. Leave unset to scale 12 px with interface rounding. A monitor’s own radius replaces the shared corner settings. |
+| `radius_bottom_left` | int |  | Override the bar radius at the bottom left, 0 to 80. |
+| `radius_bottom_right` | int |  | Override the bar radius at the bottom right, 0 to 80. |
+| `radius_top_left` | int |  | Override the bar radius at the top left, 0 to 80. |
+| `radius_top_right` | int |  | Override the bar radius at the top right, 0 to 80. |
 | `reserve_space` | bool | `true` | Reserve a compositor exclusive zone so windows are pushed away. |
 | `scale` | float | `1.0` | Content scale for icons, spacing and base text size. |
 | `show_on_workspace_switch` | bool | `true` | Briefly show the bar when switching workspaces. |

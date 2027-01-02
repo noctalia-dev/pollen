@@ -50,7 +50,7 @@ namespace pollen {
       return widgetValue(s, false);
     }
     if (s.surface()) {
-      return surfaceProfile().value(m_barScope, s.id);
+      return surfaceProfile().value(m_barScope, s);
     }
     return m_values.at(s.id);
   }
@@ -391,9 +391,7 @@ namespace pollen {
       if (!supported(s)) {
         return false;
       }
-      const auto* file = profile.fileValue(scope, s.id);
-      const auto& baseline = file ? *file : scope.empty() ? s.initial : profile.base.at(s.id);
-      if (value == baseline) {
+      if (value == profile.value(scope, s, true) || (s.control == Control::OptionalStepper && inherits(s, value))) {
         resetSurfaceField(s);
         return true;
       }

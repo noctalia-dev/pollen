@@ -48,6 +48,13 @@ namespace pollen::desktop::ipc {
   inline constexpr char kMonitorWidget[] = "widget";
   inline constexpr char kBarBaseline[] = "bar_baseline";
   inline constexpr char kWidgetDetail[] = "detail_field";
+  namespace bar_radius {
+    inline constexpr char all[] = "radius";
+    inline constexpr char topLeft[] = "radius_top_left";
+    inline constexpr char topRight[] = "radius_top_right";
+    inline constexpr char bottomLeft[] = "radius_bottom_left";
+    inline constexpr char bottomRight[] = "radius_bottom_right";
+  } // namespace bar_radius
   namespace group {
     inline constexpr char groups[] = "group";
     inline constexpr char id[] = "id";

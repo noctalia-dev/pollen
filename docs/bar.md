@@ -90,7 +90,13 @@ Choose **Smart** to keep the bar visible on an empty workspace. To hide the [doc
 
 Fullscreen apps cover the bar by default. Set **Show over fullscreen apps** to **Always** to keep it visible, or **With panels** to show it only while one of its panels is open.
 
-Select the **Bar options** heading to change spacing, shape, fonts and widget colors. **Fit to contents** centers the bar around its widgets, as on the bottom bar. Even a short bar reserves space along the whole edge. Turn off **Reserve screen space** to let windows use that area.
+Choose **Show more** under **Bar options** to change spacing, shape, fonts and widget colors. **Fit to contents** centers the bar around its widgets, as on the bottom bar. Even a short bar reserves space along the whole edge. Turn off **Reserve screen space** to let windows use that area.
+
+## Round the bar corners
+
+To keep a bar rounded even with square interface corners, set **Corner radius** to **Custom** under **Bar options**. Choose **Show more → Shape** to adjust each corner separately. Set a corner to 0 px to keep it square.
+
+Choose **Automatic** on a corner to follow the bar, or on the bar to follow interface rounding. The visible curve stops growing at half the bar’s thickness.
 
 ## Join the dock to a screen frame
 

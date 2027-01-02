@@ -1,6 +1,7 @@
 #include "config/config_compare.h"
 #include "config/config_service.h"
 #include "config/output_config_resolve.h"
+#include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/widget_reorder.h"
 #include "test_check.h"
 
@@ -60,6 +61,34 @@ namespace {
       }
     }
     TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
+  }
+
+  void checkBarCorners(ConfigService& config) {
+    const auto scale = Style::cornerRadiusScale();
+    Style::setCornerRadiusScale(0.0F);
+    TEST_CHECK(config.applyOverridesJson(
+        json{{"bar.default.radius_top_left", 7}, {"bar.default.radius_bottom_right", 0}}, nullptr, false
+    ));
+    TEST_CHECK(barCornerRadii(config.config().bars.front()) == Radii(7, 0, 0, 0));
+    Style::setCornerRadiusScale(0.5F);
+    TEST_CHECK(barCornerRadii(config.config().bars.front()) == Radii(7, 6, 0, 6));
+
+    TEST_CHECK(config.applyOverridesJson(
+        json{
+            {"bar.default.radius", 12},
+            {"bar.default.monitor.desk.radius", 9},
+            {"bar.default.monitor.desk.radius_top_right", 0}
+        },
+        nullptr, false
+    ));
+    config.forceReload();
+    auto bar = config.config().bars.front();
+    TEST_CHECK(barCornerRadii(bar) == Radii(7, 12, 0, 12));
+    TEST_CHECK(bar.monitorOverrides.size() == 1);
+    pollen::desktop::config::applyBarMonitorOverride(bar, bar.monitorOverrides.front());
+    TEST_CHECK(barCornerRadii(bar) == Radii(9, 0, 9, 9));
+    TEST_CHECK(config.applyOverridesJson(nullptr, nullptr, true));
+    Style::setCornerRadiusScale(scale);
   }
 
   void checkWidgetBackgrounds(ConfigService& config) {
@@ -401,6 +430,7 @@ namespace {
 void checkBarConfig(ConfigService& config) {
   checkPointerHideDelay();
   checkIdleSuspend(config);
+  checkBarCorners(config);
   checkWidgetBackgrounds(config);
   checkMonitorWidgets(config);
   checkWidgetMoves();

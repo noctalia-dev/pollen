@@ -66,6 +66,7 @@ namespace pollen {
   namespace {
     std::vector<Setting>& registry() {
       namespace fonts = desktop::ipc::fonts;
+      namespace radii = desktop::ipc::bar_radius;
       static auto all = [] {
         std::vector<Setting> result;
         addPaletteSettings(result);
@@ -142,6 +143,10 @@ namespace pollen {
                 toggle("wallpaper.enabled", "wallpaper", "background", Owner::Shell),
             }
         );
+        const auto barRadius = std::format("bar.{}", radii::all);
+        const auto corner = [&](std::string_view key) {
+          return optionalStepper(std::format("bar.{}", key), "bars", "shape", Owner::Shell, " px").inherit(barRadius);
+        };
         auto bar = inStorage(
             Storage::Bar,
             {
@@ -178,7 +183,11 @@ namespace pollen {
                 stepper("bar.margin_edge", "bars", "layout-spacing", Owner::Shell, 1, "px"),
                 range("bar.padding", "bars", "layout-spacing", Owner::Shell, 1, " px"),
                 range("bar.widget_spacing", "bars", "layout-spacing", Owner::Shell, 1, " px"),
-                range("bar.radius", "bars", "shape", Owner::Shell, 1, " px").asEssential(),
+                optionalStepper(barRadius, "bars", "shape", Owner::Shell, " px").asEssential(),
+                corner(radii::topLeft),
+                corner(radii::topRight),
+                corner(radii::bottomLeft),
+                corner(radii::bottomRight),
                 toggle("bar.concave_edge_corners", "bars", "shape", Owner::Shell),
                 fontFamily("bar.font.family", "bars", "widget-defaults", Owner::Shell)
                     .inherit(fonts::id(fonts::family)),

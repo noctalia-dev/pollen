@@ -2050,8 +2050,20 @@
           "label": "Screen edge"
         },
         "radius": {
-          "description": "Corner radius for this bar.",
+          "description": "Follow interface rounding or set a fixed radius for this bar.",
           "label": "Corner radius"
+        },
+        "radius-bottom-left": {
+          "label": "Bottom left radius"
+        },
+        "radius-bottom-right": {
+          "label": "Bottom right radius"
+        },
+        "radius-top-left": {
+          "label": "Top left radius"
+        },
+        "radius-top-right": {
+          "label": "Top right radius"
         },
         "reserve-space": {
           "description": "Keep windows clear of the entire screen edge, even when the bar fits its contents.",
@@ -3264,7 +3276,7 @@
           "label": "Keep items from closed apps"
         },
         "corner-radius-scale": {
-          "description": "Adjust rounding on panels, bars, controls and media covers. 100% keeps their usual shapes. 0% makes them square.",
+          "description": "Adjust rounding on panels, controls, media covers and bars with automatic corners. 0% makes them square.",
           "label": "Interface rounding scale"
         },
         "date-format": {

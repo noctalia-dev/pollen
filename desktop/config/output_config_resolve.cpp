@@ -55,25 +55,19 @@ namespace pollen::desktop::config {
     if (ovr.fitContent) {
       resolved.fitContent = *ovr.fitContent;
     }
+    // A monitor radius supersedes all four shared corners (bar_config_test).
     if (ovr.radius) {
-      resolved.radius = *ovr.radius;
-      resolved.radiusTopLeft = *ovr.radius;
-      resolved.radiusTopRight = *ovr.radius;
-      resolved.radiusBottomLeft = *ovr.radius;
-      resolved.radiusBottomRight = *ovr.radius;
+      resolved.radius = ovr.radius;
     }
-    if (ovr.radiusTopLeft) {
-      resolved.radiusTopLeft = *ovr.radiusTopLeft;
-    }
-    if (ovr.radiusTopRight) {
-      resolved.radiusTopRight = *ovr.radiusTopRight;
-    }
-    if (ovr.radiusBottomLeft) {
-      resolved.radiusBottomLeft = *ovr.radiusBottomLeft;
-    }
-    if (ovr.radiusBottomRight) {
-      resolved.radiusBottomRight = *ovr.radiusBottomRight;
-    }
+    const auto applyCorner = [&ovr](auto& corner, const auto& value) {
+      if (ovr.radius || value) {
+        corner = value;
+      }
+    };
+    applyCorner(resolved.radiusTopLeft, ovr.radiusTopLeft);
+    applyCorner(resolved.radiusTopRight, ovr.radiusTopRight);
+    applyCorner(resolved.radiusBottomLeft, ovr.radiusBottomLeft);
+    applyCorner(resolved.radiusBottomRight, ovr.radiusBottomRight);
     if (ovr.concaveEdgeCorners) {
       resolved.concaveEdgeCorners = *ovr.concaveEdgeCorners;
     }

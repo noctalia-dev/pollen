@@ -1,6 +1,6 @@
 #include "shell/panel/panel_placement.h"
 
-#include "shell/bar/bar_reserved_zone.h"
+#include "shell/bar/bar_surface_geometry.h"
 #include "shell/bar/widget_scope.h"
 #include "ui/style.h"
 #include "wayland/layer_surface.h"
@@ -98,17 +98,18 @@ namespace panel_placement {
     }
 
     // Corner radii at the two ends of the bar's inward side.
-    std::pair<int, int> inwardRadii(const BarConfig& bar) {
+    std::pair<float, float> inwardRadii(const BarConfig& bar) {
+      const auto radii = barCornerRadii(bar);
       if (bar.position == "left") {
-        return {bar.radiusTopRight, bar.radiusBottomRight};
+        return {radii.tr, radii.br};
       }
       if (bar.position == "right") {
-        return {bar.radiusTopLeft, bar.radiusBottomLeft};
+        return {radii.tl, radii.bl};
       }
       if (bar.position == "bottom") {
-        return {bar.radiusTopLeft, bar.radiusTopRight};
+        return {radii.tl, radii.tr};
       }
-      return {bar.radiusBottomLeft, bar.radiusBottomRight};
+      return {radii.bl, radii.br};
     }
 
     int fit(int size, int room) { return std::max(1, std::min(size, room)); }
@@ -259,9 +260,8 @@ namespace panel_placement {
             // Leave the bar's own corner and the panel's flare clear at each end.
             const auto [first, last] = inwardRadii(*m_bars[index].config);
             range = {
-                over.start
-                    + static_cast<int>(std::ceil(Style::scaledRadius(static_cast<float>(first)) + m_request.radius)),
-                over.end - static_cast<int>(std::ceil(Style::scaledRadius(static_cast<float>(last)) + m_request.radius))
+                over.start + static_cast<int>(std::ceil(first + m_request.radius)),
+                over.end - static_cast<int>(std::ceil(last + m_request.radius))
             };
           }
         }

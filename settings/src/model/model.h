@@ -95,7 +95,7 @@ namespace pollen {
     std::map<std::string, BarWidgets> widgets;
     std::map<std::string, BarWidget> emptySpace; // Mouse actions by display. Only the action members apply.
     std::map<std::string, Values> fileValues;
-    const Value& value(const std::string& scope, const std::string& id) const;
+    const Value& value(const std::string& scope, const Setting& field, bool baseline = false) const;
     const Value* fileValue(const std::string& scope, const std::string& id) const;
     const BarGroupScope& groupsAt(const std::string& scope) const;
     bool operator==(const SurfaceProfile&) const = default;

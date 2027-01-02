@@ -1,6 +1,8 @@
 #pragma once
 
+#include "render/core/render_styles.h"
 #include "shell/bar/bar_reserved_zone.h"
+#include "ui/style.h"
 #include "wayland/surface.h"
 
 #include <algorithm>
@@ -16,6 +18,14 @@ struct BarSurfaceSpec {
   std::uint32_t surfaceHeight = 0;
   std::int32_t exclusiveZone = 0;
 };
+
+inline Radii barCornerRadii(const BarConfig& bar) noexcept {
+  const float base = bar.radius ? static_cast<float>(*bar.radius) : Style::scaledRadiusXl();
+  const auto corner = [base](const auto& value) { return value ? static_cast<float>(*value) : base; };
+  return {
+      corner(bar.radiusTopLeft), corner(bar.radiusTopRight), corner(bar.radiusBottomRight), corner(bar.radiusBottomLeft)
+  };
+}
 
 inline BarSurfaceSpec computeBarSurfaceSpec(const BarConfig& bar, int inwardOutset = 0) {
   const auto edge = barEdgeLayerMargin(bar);

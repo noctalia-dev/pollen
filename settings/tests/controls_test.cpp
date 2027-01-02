@@ -565,13 +565,13 @@ namespace {
     Model model;
     model.setMonitors({{.name = "DP-1"}, {.name = "DP-2"}});
     model.selectMonitorScope("DP-1");
-    const auto& radius = setting("bar.radius");
-    auto corners = parts::sliderControl(model, radius, true, [] {});
-    auto& radiusInput = child<Input>(*corners, 1);
-    submit(radiusInput, radiusInput.value());
-    TEST_CHECK(model.inherited(radius) && !model.barsPending());
-    submit(radiusInput, "20");
-    TEST_CHECK(!model.inherited(radius) && model.get(radius) == Value{20});
+    const auto& thickness = setting("bar.thickness");
+    auto thicknessControl = parts::sliderControl(model, thickness, true, [] {});
+    auto& thicknessInput = child<Input>(*thicknessControl, 1);
+    submit(thicknessInput, thicknessInput.value());
+    TEST_CHECK(model.inherited(thickness) && !model.barsPending());
+    submit(thicknessInput, "20");
+    TEST_CHECK(!model.inherited(thickness) && model.get(thickness) == Value{20});
 
     const auto& field = setting("shell.material.outline_width");
     int commits = 0;
@@ -599,7 +599,7 @@ namespace {
     TEST_CHECK(halfNotch());
     TEST_CHECK(!input.invalid() && input.value() == "2.0" && slider.value() == 20 && commits == 2);
     model.selectMonitorScope("");
-    TEST_CHECK(model.get(radius) == radius.initial && model.get(field) == Value{20});
+    TEST_CHECK(model.get(thickness) == thickness.initial && model.get(field) == Value{20});
     auto opacity = parts::sliderControl(model, setting("shell.material.background_opacity"), true, [] {});
     auto& percent = child<Input>(*opacity, 1);
     TEST_CHECK(percent.value() == "100");

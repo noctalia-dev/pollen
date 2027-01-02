@@ -34,7 +34,7 @@ If the desktop can’t save a change or reset, choose **Retry** to try again or 
 
 If Settings can’t display a configured value, it leaves that option read-only. Editing other options or resetting the page won’t overwrite it.
 
-**Interface rounding scale** applies to Settings, panels, bars, controls and media covers. At 100% each uses its usual shape, including any corner sizes you set for bars. Choose 50% to halve those radii or 0% for square corners. Desktop widgets keep their own rounding, and profile pictures stay circular.
+**Interface rounding scale** applies to Settings, panels, controls, media covers and automatic bar corners. Choose 50% to halve their usual radii or 0% for square corners. [Custom bar corners](bar.md#round-the-bar-corners) and desktop widgets keep their own rounding. Profile pictures stay circular.
 
 The palette, border toggles and text size also apply to Settings and the desktop.
 

@@ -786,10 +786,7 @@ void BarInstance::applyMaterial() {
   Node::absolutePosition(contentClip, material.x, material.y);
   material.width = contentClip->width();
   material.height = contentClip->height();
-  material.radii = Style::scaledRadii(
-      {static_cast<float>(barConfig.radiusTopLeft), static_cast<float>(barConfig.radiusTopRight),
-       static_cast<float>(barConfig.radiusBottomRight), static_cast<float>(barConfig.radiusBottomLeft)}
-  );
+  material.radii = barCornerRadii(barConfig);
   material.concave = barConfig.concaveEdgeCorners;
   surface->setMaterial(material);
 }

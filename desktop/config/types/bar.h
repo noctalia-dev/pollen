@@ -222,11 +222,12 @@ struct BarConfig {
   std::int32_t outlineOuter = 0;
   constexpr std::int32_t bodyThickness() const noexcept { return thickness + outlineInner + outlineOuter; }
   bool fitContent = false;
-  std::int32_t radius = static_cast<std::int32_t>(Style::radiusXl);
-  std::int32_t radiusTopLeft = static_cast<std::int32_t>(Style::radiusXl);
-  std::int32_t radiusTopRight = static_cast<std::int32_t>(Style::radiusXl);
-  std::int32_t radiusBottomLeft = static_cast<std::int32_t>(Style::radiusXl);
-  std::int32_t radiusBottomRight = static_cast<std::int32_t>(Style::radiusXl);
+  // Only an unset radius follows interface rounding. Individual corners inherit the bar radius.
+  std::optional<std::int32_t> radius;
+  std::optional<std::int32_t> radiusTopLeft;
+  std::optional<std::int32_t> radiusTopRight;
+  std::optional<std::int32_t> radiusBottomLeft;
+  std::optional<std::int32_t> radiusBottomRight;
   bool concaveEdgeCorners = true;
   // Inset from each end of the bar along its main axis. ConfigService::resolveForOutput turns a percentage
   // into pixels of the output's main axis, so per-output configs always hold pixels.

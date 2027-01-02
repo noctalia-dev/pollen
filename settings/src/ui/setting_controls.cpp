@@ -464,7 +464,11 @@ namespace pollen {
                 .width = 132,
                 .height = Style::controlHeight,
                 .onSelectionChanged = [this, &s](std::size_t i, std::string_view) {
-                  const int start = std::clamp(s.unit == "%" ? 50 : 12, s.minimum, s.maximum);
+                  int start = s.unit == "%" ? 50 : 12;
+                  if (!s.inheritsFrom.empty()) {
+                    start = std::get<std::optional<int>>(m_page.model.get(s.inheritsFrom)).value_or(start);
+                  }
+                  start = std::clamp(start, s.minimum, s.maximum);
                   m_page.model.set(s, i ? std::optional(start) : std::optional<int>{});
                   if (m_page.model.ruleDraft) {
                     m_page.dialogs.rebuild(s.id);

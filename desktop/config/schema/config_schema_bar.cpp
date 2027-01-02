@@ -145,28 +145,6 @@ namespace pollen::desktop::config::schema {
       ).constrained({.min = {}, .max = {}, .values = {"top", "overlay", "auto"}});
     }
 
-    // radius seeds all four corners; per-corner keys below override it.
-    Field<BarConfig> barRadiusField() {
-      return custom<BarConfig>(
-                 "radius",
-                 [](const toml::table& tbl, BarConfig& out, std::string_view parentPath, Diagnostics& diag) {
-                   if (auto v = tbl["radius"].value<std::int64_t>()) {
-                     const auto r = static_cast<std::int32_t>(applyRange(*v, kBarRadiusRange));
-                     out.radius = r;
-                     out.radiusTopLeft = r;
-                     out.radiusTopRight = r;
-                     out.radiusBottomLeft = r;
-                     out.radiusBottomRight = r;
-                   } else {
-                     warnWrongType(tbl, "radius", parentPath, diag, "an integer");
-                   }
-                 },
-                 [](toml::table& tbl, const BarConfig& in) {
-                   tbl.insert_or_assign("radius", static_cast<std::int64_t>(in.radius));
-                 }
-      ).constrained(constraintOf(std::optional(kBarRadiusRange)));
-    }
-
     const Schema<BarEmptySpaceConfig>& barEmptySpaceSchema() {
       static const Schema<BarEmptySpaceConfig> s = {
           field(&BarEmptySpaceConfig::actions, "actions"),
@@ -209,11 +187,11 @@ namespace pollen::desktop::config::schema {
         barLayerField(),
         field(&BarConfig::thickness, "thickness", kBarThicknessRange),
         field(&BarConfig::fitContent, ipc::kFitContent),
-        barRadiusField(),
-        field(&BarConfig::radiusTopLeft, "radius_top_left", kBarRadiusRange),
-        field(&BarConfig::radiusTopRight, "radius_top_right", kBarRadiusRange),
-        field(&BarConfig::radiusBottomLeft, "radius_bottom_left", kBarRadiusRange),
-        field(&BarConfig::radiusBottomRight, "radius_bottom_right", kBarRadiusRange),
+        optionalIntField(&BarConfig::radius, ipc::bar_radius::all, kBarRadiusRange),
+        optionalIntField(&BarConfig::radiusTopLeft, ipc::bar_radius::topLeft, kBarRadiusRange),
+        optionalIntField(&BarConfig::radiusTopRight, ipc::bar_radius::topRight, kBarRadiusRange),
+        optionalIntField(&BarConfig::radiusBottomLeft, ipc::bar_radius::bottomLeft, kBarRadiusRange),
+        optionalIntField(&BarConfig::radiusBottomRight, ipc::bar_radius::bottomRight, kBarRadiusRange),
         field(&BarConfig::concaveEdgeCorners, "concave_edge_corners"),
         field(&BarConfig::marginEnds, "margin_ends", kBarMarginEndsRange),
         field(&BarConfig::marginEdge, "margin_edge", kBarMarginRange),
@@ -296,11 +274,11 @@ namespace pollen::desktop::config::schema {
         ),
         optionalIntField(&BarMonitorOverride::thickness, "thickness", kBarThicknessRange),
         optionalBoolField(&BarMonitorOverride::fitContent, ipc::kFitContent),
-        optionalIntField(&BarMonitorOverride::radius, "radius", kBarRadiusRange),
-        optionalIntField(&BarMonitorOverride::radiusTopLeft, "radius_top_left", kBarRadiusRange),
-        optionalIntField(&BarMonitorOverride::radiusTopRight, "radius_top_right", kBarRadiusRange),
-        optionalIntField(&BarMonitorOverride::radiusBottomLeft, "radius_bottom_left", kBarRadiusRange),
-        optionalIntField(&BarMonitorOverride::radiusBottomRight, "radius_bottom_right", kBarRadiusRange),
+        optionalIntField(&BarMonitorOverride::radius, ipc::bar_radius::all, kBarRadiusRange),
+        optionalIntField(&BarMonitorOverride::radiusTopLeft, ipc::bar_radius::topLeft, kBarRadiusRange),
+        optionalIntField(&BarMonitorOverride::radiusTopRight, ipc::bar_radius::topRight, kBarRadiusRange),
+        optionalIntField(&BarMonitorOverride::radiusBottomLeft, ipc::bar_radius::bottomLeft, kBarRadiusRange),
+        optionalIntField(&BarMonitorOverride::radiusBottomRight, ipc::bar_radius::bottomRight, kBarRadiusRange),
         optionalBoolField(&BarMonitorOverride::concaveEdgeCorners, "concave_edge_corners"),
         field(&BarMonitorOverride::marginEnds, "margin_ends", kBarMarginEndsRange),
         optionalIntField(&BarMonitorOverride::marginEdge, "margin_edge", kBarMarginRange),

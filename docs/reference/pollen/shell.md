@@ -43,7 +43,7 @@ For a 24-hour clock, use `%H:%M`. For a 12-hour clock, use `%I:%M %p`.
 | `clipboard_history_max_entries` | int | `100` | Maximum unpinned entries (`10` to `10000`). |
 | `clipboard_image_action_command` | string | `""` | Command run by **Open image** in the clipboard panel. `{path}` is replaced with the image file. Without it, the image is sent to standard input. Empty opens the default image app. |
 | `clipboard_keep_from_closed_apps` | bool | `true` | Keep the last copy available after closing the source app. |
-| `corner_radius_scale` | float | `1.0` | Scales interface corners from square (0) to twice their base radius (2). Includes bars and media covers. Profile pictures stay circular. |
+| `corner_radius_scale` | float | `1.0` | Scales interface corners from square (0) to twice their base radius (2). Custom bar radii stay fixed. Profile pictures stay circular. |
 | `date_format` | string | `"%A, %x"` | Date format for the calendar and Home tab. |
 | `disable_mipmaps` | bool | `false` | Skip smaller image copies when scaling icons and wallpapers. |
 | `external_ip_enabled` | bool | `false` | Look up your public IP address and show it in Control Center and the network widget tooltip. |
