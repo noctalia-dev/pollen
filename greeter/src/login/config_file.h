@@ -11,6 +11,7 @@ namespace greeter {
   struct ConfigFile {
     toml::table settings;
     std::string user;
+    std::string keyring = "system";
     std::filesystem::path stateDir;
 
     static std::expected<ConfigFile, std::string>

@@ -120,6 +120,15 @@ fi
         self.launch('direct', 'umbriel', status=2)
         self.launch('unknown', self.compositor, status=2)
 
+    def test_kwallet(self):
+        env = dict(PAM_KWALLET5_LOGIN=str(self.root / "wallet socket"))
+        args = json.loads(self.launch('systemd', self.compositor, **env))
+        self.assertEqual(args[-2:], ['-s', 'systemctl --user start plasma-kwallet-pam.service'])
+        for mode in ('direct', 'dinit'):
+            self.assertEqual(self.launch(mode, self.compositor, **env), self.launch(mode, self.compositor))
+        self.program(self.launcher.with_name('systemctl'), '#!/bin/sh\necho "$@"\n')
+        self.assertEqual(self.launch('--logout', **env), '--user unset-environment PAM_KWALLET5_LOGIN\n')
+
     def test_theme_location(self):
         self.program(self.compositor, '#!/bin/sh\necho "$POLLEN_CONFIG_HOME"\n')
         custom = str(self.root / 'custom config')

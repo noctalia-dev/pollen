@@ -165,6 +165,10 @@ install both [PAM policies](greeter/README.md#pam-policies) and create the
 [greeter account’s home directory](greeter/README.md#greeter-account) before
 the service starts. The [tmpfiles rule](greeter/README.md#package-options)
 creates the home only if `greeter_state_dir` points to it.
+For [keyring selection](greeter/README.md#unlock-a-keyring-at-login) with a static
+PAM policy, install `pam_pollen_keyring.so` from `<libdir>/security` in the system
+PAM module directory or use its absolute path in the interactive login policy.
+Keep the keyring providers optional.
 Leave the active login manager unchanged during installation.
 
 ## GPU Screen Recorder compatibility

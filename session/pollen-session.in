@@ -211,6 +211,9 @@ if [ "$#" -eq 1 ] && [ "$1" = --direct ]; then
 fi
 if [ "$#" -eq 1 ] && [ "$1" = --logout ]; then
   mode=systemd
+  if [ -n "${PAM_KWALLET5_LOGIN:-}" ]; then
+    systemctl --user unset-environment PAM_KWALLET5_LOGIN || :
+  fi
   appearance logout
   exit 0
 fi
@@ -255,6 +258,13 @@ set -- "$2" --overrides "$state/pollen/umbriel.toml"
 case "$mode" in
   direct) set -- "$@" -s "'$desktop' --session-autostart & exec '$session' --direct" ;;
   dinit) set -- "$@" -s "exec '$desktop' --session-autostart" ;;
+  systemd)
+    # KWallet's XDG entry skips systemd. Its helper needs the compositor's
+    # published Wayland environment and runs once per login (test_kwallet).
+    if [ -n "${PAM_KWALLET5_LOGIN:-}" ]; then
+      set -- "$@" -s 'systemctl --user start plasma-kwallet-pam.service'
+    fi
+    ;;
 esac
 # systemd needs Umbriel's PID for readiness and runs cleanup in ExecStopPost.
 if [ "$mode" = systemd ] || [ -z "$POLLEN_SESSION_APPEARANCE" ]; then

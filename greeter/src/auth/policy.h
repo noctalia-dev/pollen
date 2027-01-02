@@ -7,6 +7,7 @@
 namespace greeter::pam {
   enum class Method { Interactive, Fingerprint, Face };
 
+  inline constexpr auto kKeyring = "POLLEN_LOGIN_KEYRING";
   inline constexpr auto kPolicyDir = "/etc/pam.d";
   inline constexpr auto kLoginFingerprint = "pollen-login-fingerprint";
   inline constexpr auto kLoginFace = "pollen-login-face";

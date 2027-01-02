@@ -407,7 +407,12 @@ namespace {
       fs::permissions(dir, fs::perms::owner_all);
     }
     const auto defaults = read();
-    TEST_CHECK(defaults && defaults->user.empty() && defaults->stateDir.empty());
+    TEST_CHECK(defaults && defaults->user.empty() && defaults->stateDir.empty() && defaults->keyring == "system");
+    for (const auto* keyring : {"system", "none", "gnome", "kwallet", "oo7"}) {
+      writePrivate(config, std::string("greeter.keyring = '") + keyring + "'\n");
+      const auto choice = read();
+      TEST_CHECK(choice && choice->keyring == keyring);
+    }
     writePrivate(config, "[appearance]\nfont_size = 16\n");
     TEST_CHECK(load().sessions.remember(1000, "pollen"));
     TEST_CHECK(fs::exists(packaged / "1000.session"));
@@ -436,6 +441,9 @@ namespace {
              "[greeter",
              "greeter = 1",
              "greeter.usr = 'typo'",
+             "greeter.keyring = true",
+             "greeter.keyring = 'unknown'",
+             "greeter.keyring = 'gnome,kwallet'",
              "greeter.user = 1",
              "greeter.user = ''",
              "greeter.user = 'root'",

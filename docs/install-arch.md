@@ -47,6 +47,8 @@ sudo systemctl enable pollen-login.service
 sudo reboot
 ```
 
+To [unlock a keyring at login](https://github.com/noctalia-dev/pollen/blob/main/greeter/README.md#unlock-a-keyring-at-login), install the provider you use and select it in `/etc/pollen-greeter/config.toml`.
+
 To switch back, press **Ctrl + Alt + F3** and log in. Disable `pollen-login.service`, enable your previous login manager, such as `sddm.service`, and reboot.
 
 ## Use the GnuPG prompt

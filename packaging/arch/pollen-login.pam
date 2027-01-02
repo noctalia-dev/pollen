@@ -1,13 +1,27 @@
 #%PAM-1.0
 
+# Each condition skips only the optional module immediately below it.
 auth       include    system-login
+auth       [ignore=ignore default=1] pam_pollen_keyring.so system gnome
 -auth      optional   pam_gnome_keyring.so
+auth       [ignore=ignore default=1] pam_pollen_keyring.so kwallet
+-auth      optional   pam_kwallet5.so
+auth       [ignore=ignore default=1] pam_pollen_keyring.so oo7
+-auth      optional   pam_oo7.so
 
 account    include    system-login
 
 password   include    system-login
+password   [ignore=ignore default=1] pam_pollen_keyring.so system gnome
 -password  optional   pam_gnome_keyring.so use_authtok
+password   [ignore=ignore default=1] pam_pollen_keyring.so oo7
+-password  optional   pam_oo7.so
 
 session    optional   pam_keyinit.so force revoke
 session    include    system-login
+session    [ignore=ignore default=1] pam_pollen_keyring.so system gnome
 -session   optional   pam_gnome_keyring.so auto_start
+session    [ignore=ignore default=1] pam_pollen_keyring.so kwallet
+-session   optional   pam_kwallet5.so auto_start kwalletd=/usr/bin/ksecretd
+session    [ignore=ignore default=1] pam_pollen_keyring.so oo7
+-session   optional   pam_oo7.so auto_start

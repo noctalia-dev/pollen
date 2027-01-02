@@ -36,15 +36,19 @@ namespace {
         << '\n';
   }
 
-  void checkSession(
-      const char* mode, bool accepted, bool opened, std::string_view expected, int vt = 1,
-      Method method = Method::Interactive
-  ) {
+  struct Login {
+    int vt = 1;
+    Method method = Method::Interactive;
+    std::string_view keyring = "system";
+  };
+
+  void checkSession(const char* mode, bool accepted, bool opened, std::string_view expected, Login options = {}) {
+    const auto [vt, method, keyring] = options;
     std::ofstream("events").close();
     int sockets[2];
     TEST_CHECK(::socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sockets) == 0);
     {
-      PamSession login(method, sockets[0]);
+      PamSession login(method, sockets[0], -1, keyring);
       TEST_CHECK(login.authorize(user, "tty" + std::to_string(vt), ".") == accepted);
       TEST_CHECK(login.open(session, vt) == opened);
       TEST_CHECK(!login.open(session, vt));
@@ -88,19 +92,64 @@ namespace {
 
   void scanPolicy(Method role, const char* service) {
     // The existing "other" service in this fixture would allow a missing policy.
-    checkSession("permit", false, false, "", 1, role);
+    checkSession("permit", false, false, "", {.method = role});
     for (const auto* mode :
          {"batch", "deny", "account-deny", "change", "expired", "identity", "invalid-conversation"}) {
       policy(mode);
       fs::rename(manager::kLogin, service);
-      checkSession(mode, false, false, "", 1, role);
+      checkSession(mode, false, false, "", {.method = role});
     }
     policy("permit");
     fs::rename(manager::kLogin, service);
     TEST_CHECK(::chmod(service, 0666) == 0);
-    checkSession("permit", false, false, "", 1, role);
+    checkSession("permit", false, false, "", {.method = role});
     TEST_CHECK(::chmod(service, 0600) == 0);
-    checkSession("permit", true, true, "+OC-", 1, role);
+    checkSession("permit", true, true, "+OC-", {.method = role});
+  }
+
+  void keyrings(const fs::path& selector, const fs::path& policyFile) {
+    // Exercise the shipped PAM jumps and includes with stand-ins for every system module.
+    policy("permit");
+    fs::rename(manager::kLogin, "system-login");
+    std::ifstream input(policyFile);
+    TEST_CHECK(input);
+    {
+      std::ofstream login(manager::kLogin);
+      for (std::string line; std::getline(input, line);) {
+        if (line.contains("pam_keyinit.so")) {
+          continue;
+        }
+        const auto replace = [&](std::string_view module, const std::string& path) {
+          if (const auto offset = line.find(module); offset != std::string::npos) {
+            line.replace(offset, module.size(), path);
+          }
+        };
+        replace("pam_pollen_keyring.so", selector.string());
+        const auto provider = fs::absolute("provider.so").string() + " keyring-";
+        replace("pam_gnome_keyring.so", provider + "gnome");
+        replace("pam_kwallet5.so", provider + "kwallet");
+        replace("pam_oo7.so", provider + "oo7");
+        login << line << '\n';
+      }
+    }
+    // No provider installed. Even an explicit choice must leave a successful login usable.
+    checkSession("permit", true, true, "+OC-", {.keyring = "kwallet"});
+    fs::create_symlink("module.so", "provider.so");
+    checkSession("permit", true, true, "g++OgCC--");
+    checkSession("permit", true, true, "+OC-", {.keyring = "none"});
+    checkSession("permit", true, true, "g++OgCC--", {.keyring = "gnome"});
+    checkSession("permit", true, true, "k++OkCC--", {.keyring = "kwallet"});
+    checkSession("permit", true, true, "o++OoCC--", {.keyring = "oo7"});
+    for (const auto method : {Method::Fingerprint, Method::Face}) {
+      const auto* service = method == Method::Fingerprint ? pam::kLoginFingerprint : pam::kLoginFace;
+      fs::copy_file(manager::kLogin, service, fs::copy_options::overwrite_existing);
+      checkSession("permit", true, true, "+OC-", {.method = method, .keyring = "gnome"});
+    }
+    fs::rename(manager::kLogin, "keyrings");
+    policy("deny");
+    fs::rename(manager::kLogin, "system-login");
+    fs::rename("keyrings", manager::kLogin);
+    checkSession("deny", false, false, "k", {.keyring = "kwallet"});
   }
 
   struct Pair {
@@ -221,7 +270,9 @@ namespace {
 } // namespace
 
 int main(int argc, char** argv) {
-  TEST_CHECK(argc == 2);
+  TEST_CHECK(argc == 4);
+  const auto selector = fs::absolute(argv[2]);
+  const auto policyFile = fs::absolute(argv[3]);
   const auto module = fs::absolute(argv[1]);
   char directory[] = "/tmp/pollen-manager-XXXXXX";
   TEST_CHECK(::mkdtemp(directory));
@@ -262,7 +313,7 @@ int main(int argc, char** argv) {
   checkSession("permit", true, true, "+OC-");
 
   policy("permit", "alternate");
-  checkSession("permit", true, true, "+OC-", 7);
+  checkSession("permit", true, true, "+OC-", {.vt = 7});
 
   // A cancelled channel cannot authorize a session even when the PAM stack otherwise permits it.
   int sockets[2];
@@ -274,6 +325,7 @@ int main(int argc, char** argv) {
     TEST_CHECK(!cancelled.open(session, 1));
   }
   ::close(sockets[0]);
+  keyrings(selector, policyFile);
   fs::current_path("/tmp");
   fs::remove_all(directory);
 }

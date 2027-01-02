@@ -181,6 +181,19 @@ sudo nixos-rebuild boot --flake .#my-pc
 
 If you can’t sign in, select your previous generation in the boot menu.
 
+## Unlock a keyring at login
+
+Set `services.displayManager.pollen-login.keyring` to the password store you use. For example, to use oo7, enable its daemon and select its login module.
+
+```nix
+services.oo7.enable = true;
+services.displayManager.pollen-login.keyring = "oo7";
+```
+
+For GNOME Keyring, use `"gnome"` with `services.gnome.gnome-keyring.enable = true;`. For KDE Wallet, use `"kwallet"`. The Pollen Login module includes the KDE Wallet PAM helper with that choice.
+
+The default, `"system"`, keeps your current PAM settings. Unless overridden, Pollen Login follows the console login’s GNOME Keyring setting. Choose `"none"` to disable Pollen Login’s keyring hooks. Rebuild and reboot to apply the change. To unlock automatically, sign in with the same password you use for the keyring.
+
 ## Sign in or unlock with your face
 
 Face sign-in and face unlock are independent. Each allows a face match alone to authorize access. Keep password sign-in available. If your system requires both a face match and a password, keep that requirement in the interactive PAM policy and skip these examples.

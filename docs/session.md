@@ -30,6 +30,10 @@ The login screen uses the same colors and wallpaper for every account. Once you 
 
 If you switch to a text console while signing in with Pollen’s login manager, it cancels the attempt. Switch back to the login terminal to try again. The default is **Ctrl + Alt + F1**, but your administrator can reserve a different terminal.
 
+### Unlock a keyring at login
+
+Pollen Login can unlock GNOME Keyring, KDE Wallet or oo7 when you sign in with your password. The keyring password must match your account password. Choose the provider for the computer in the [greeter configuration](https://github.com/noctalia-dev/pollen/blob/main/greeter/README.md#unlock-a-keyring-at-login) or the [NixOS module](install-nixos.md#unlock-a-keyring-at-login).
+
 ### Use a fingerprint
 
 If your administrator allows either a password or a fingerprint, you can scan your finger while the password field is open. If a scan fails, keep typing. **Cancel** or **Esc** stops all attempts.

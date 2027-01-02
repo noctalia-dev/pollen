@@ -71,8 +71,8 @@ namespace greeter::manager {
         setVariable("PATH", (path + ":" POLLEN_LOGIN_BINDIR).c_str());
       }
       for (const auto* key :
-           {pam::kLoginSocket, "WAYLAND_SOCKET", "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "UMBRIEL_SOCKET",
-            pollen::lock::loginLayout, pollen::lock::loginOutput, "NOTIFY_SOCKET"}) {
+           {pam::kLoginSocket, pam::kKeyring, "WAYLAND_SOCKET", "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY",
+            "UMBRIEL_SOCKET", pollen::lock::loginLayout, pollen::lock::loginOutput, "NOTIFY_SOCKET"}) {
         if (::unsetenv(key) != 0) {
           launchError("unset session variable", key);
         }
@@ -251,7 +251,9 @@ namespace greeter::manager {
     return pam.authorize(user, target.tty()) && run(pam, user, greeter, control, target, path.c_str());
   }
 
-  bool runLogin(int control, uid_t greeter, int client, std::string_view account, Method method, const Target& target) {
+  bool runLogin(
+      int control, const LoginPolicy& policy, int client, std::string_view account, Method method, const Target& target
+  ) {
     using namespace greeter::pam;
     const bool scan = method != Method::Interactive;
     // A module such as Howdy can run the camera in a child process. Keep it
@@ -260,7 +262,7 @@ namespace greeter::manager {
       return false;
     }
     const auto user = identity(account);
-    PamSession transaction(method, client, control);
+    PamSession transaction(method, client, control, policy.keyring);
     const auto authenticated = Control::Authenticated;
     Control selection{};
     if (!user) {
@@ -271,7 +273,7 @@ namespace greeter::manager {
       }
       return false;
     }
-    if (user->uid == greeter
+    if (user->uid == policy.greeter.uid
         || !transaction.authorize(*user, target.tty())
         || ::send(control, &authenticated, sizeof(authenticated), MSG_NOSIGNAL) != sizeof(authenticated)
         || ::recv(control, &selection, sizeof(selection), MSG_TRUNC) != sizeof(selection)

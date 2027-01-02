@@ -47,13 +47,18 @@ namespace greeter {
           return std::unexpected("invalid greeter.user");
         }
         config.user = *value;
+      } else if (key == "keyring") {
+        if (*value != "system" && *value != "none" && *value != "gnome" && *value != "kwallet" && *value != "oo7") {
+          return std::unexpected("greeter.keyring must be system, none, gnome, kwallet or oo7");
+        }
+        config.keyring = *value;
       } else if (key == "state_dir") {
         config.stateDir = files::historyPath(*value);
         if (config.stateDir.empty()) {
           return std::unexpected("greeter.state_dir must be an absolute path to a private history directory");
         }
       } else {
-        return std::unexpected("unknown option in [greeter], expected user or state_dir");
+        return std::unexpected("unknown option in [greeter], expected user, keyring or state_dir");
       }
     }
     return config;

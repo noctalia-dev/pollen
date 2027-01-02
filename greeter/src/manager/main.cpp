@@ -278,9 +278,10 @@ namespace greeter::manager {
     enum class Attempt { Retry, Finished, Failed };
 
     Attempt attempt(
-        int watch, const Identity& greeter, pid_t compositor, Worker& screen, int client, int previous,
+        int watch, const LoginPolicy& policy, pid_t compositor, Worker& screen, int client, int previous,
         std::unique_ptr<Desktop>& desktop
     ) {
+      const auto& greeter = policy.greeter;
       ucred peer{};
       socklen_t size = sizeof(peer);
       char active[32];
@@ -316,7 +317,7 @@ namespace greeter::manager {
         if (!worker->start(
                 [&](int control, const std::string& path) {
                   return runLogin(
-                      control, greeter.uid, client, account.text(), method, {candidate->terminal.number(), path}
+                      control, policy, client, account.text(), method, {candidate->terminal.number(), path}
                   );
                 },
                 client
@@ -445,7 +446,8 @@ namespace greeter::manager {
       return -1;
     }
 
-    bool cycle(int watch, const Identity& greeter, std::unique_ptr<Desktop>& desktop) {
+    bool cycle(int watch, const LoginPolicy& policy, std::unique_ptr<Desktop>& desktop) {
+      const auto& greeter = policy.greeter;
       const auto previous = desktop ? desktop->terminal.number() : kVT;
       if (desktop && !desktop->worker->running()) {
         Terminal::restore(previous);
@@ -479,7 +481,7 @@ namespace greeter::manager {
         if (client < 0) {
           return false;
         }
-        auto result = attempt(watch, greeter, compositor, screen, client, previous, desktop);
+        auto result = attempt(watch, policy, compositor, screen, client, previous, desktop);
         ::close(client);
         if (result != Attempt::Retry) {
           return result == Attempt::Finished;
@@ -538,7 +540,7 @@ int main(int argc, char*[]) {
   std::unique_ptr<Desktop> desktop;
   int failures = 0;
   while (!stopping) {
-    if (cycle(watch, *greeter, desktop)) {
+    if (cycle(watch, {*greeter, config->keyring}, desktop)) {
       if (!stopping && !desktop->worker->desktopEnding(*greeter) && !stopping) {
         std::fputs("pollen-login: desktop ended without a handoff\n", stderr);
       }

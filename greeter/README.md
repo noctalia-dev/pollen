@@ -75,6 +75,29 @@ stat -Lc '%F %U:%G %a %s %n' /etc/pam.d/pollen-login-greeter /etc/pam.d/pollen-l
 
 Both policies must be nonempty regular files owned by root with no group or other write access. If either file fails these checks, `pollen-login` logs the path and exits before taking the login terminal. The supervisor controls retries. Keep your current display manager until both policies are in place.
 
+### Unlock a keyring at login
+
+Choose the password store you use. Set `keyring` in the existing `[greeter]` section of [`/etc/pollen-greeter/config.toml`](#configure-the-greeter-account). This example selects KDE Wallet.
+
+```toml
+[greeter]
+keyring = "kwallet"
+```
+
+| Value | What Pollen Login does | Arch package |
+| --- | --- | --- |
+| `system` (default) | Keep the package’s existing PAM behavior. On Arch this tries GNOME Keyring when installed. | |
+| `none` | Skip Pollen’s optional keyring hooks. | |
+| `gnome` | Unlock the GNOME login keyring. | `gnome-keyring` |
+| `kwallet` | Unlock KDE Wallet. | `kwallet-pam` |
+| `oo7` | Unlock the oo7 login keyring. | `oo7` |
+
+This setting applies to all accounts at sign-in. Reboot after changing it. The keyring must use the account password and support password unlock. Signing in with a face or fingerprint alone leaves the password unavailable. Unlocking the screen uses a separate PAM service. A missing provider or a different keyring password can leave the keyring locked while sign-in still succeeds.
+
+On NixOS, use the [Pollen Login module](../docs/install-nixos.md#unlock-a-keyring-at-login). For other packages, check that the interactive login policy supports this setting. On Arch, merge the new `pollen-login.pacnew` if you customized that policy.
+
+For a static PAM policy, see the [Arch example](../packaging/arch/pollen-login.pam). Keep your distribution’s authentication, account and session requirements. Place each `pam_pollen_keyring.so` condition immediately before its optional provider. The selector checks the provider name set by the login manager and skips one rule on a mismatch. The providers handle the password within PAM. If your system already runs a keyring module in an included policy, those rules remain independent of this setting.
+
 ### Enable the login screen
 
 Test in a disposable guest first. Reserve one virtual terminal (VT) for the login screen (`greeter_vt`, default `tty1`). Leave a second VT free for the desktop and confirm you can sign in on a separate recovery console.

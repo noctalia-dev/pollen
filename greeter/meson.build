@@ -33,6 +33,17 @@ _greeter_helper = executable('pollen-pam-helper', 'src/auth/pam_helper.cpp', 'sr
 )
 # Keep the privileged manager out of lock-only installations.
 _install_login = _greeter_init != 'none'
+# Static PAM policies use this condition to select optional keyring modules.
+_keyring_selector = shared_module('pam_pollen_keyring', 'src/auth/keyring.cpp',
+  name_prefix: '',
+  include_directories: _greeter_inc,
+  dependencies: greeter_pam_dep,
+  cpp_args: pollen_cpp_args,
+  build_by_default: _install_login,
+  install: _install_login,
+  install_dir: get_option('libdir') / 'security',
+  install_tag: 'pollen-greeter',
+)
 _login_pam_args = [
   '-DPOLLEN_GREETER_PAM="' + _greeter_names['GREETER_PAM'] + '"',
   '-DPOLLEN_LOGIN_PAM="' + _greeter_names['USER_PAM'] + '"',
@@ -114,8 +125,8 @@ if build_tests
       cpp_args: pollen_cpp_args + _login_pam_args,
       build_by_default: false,
     ),
-    args: [_greeter_auth_module.full_path()],
-    depends: [_greeter_auth_module],
+    args: [_greeter_auth_module.full_path(), _keyring_selector.full_path(), files('../packaging/arch/pollen-login.pam')],
+    depends: [_greeter_auth_module, _keyring_selector],
     suite: 'greeter',
   )
   _greeter_auth_helper = executable('greeter-auth-test-helper', 'tests/auth_helper.cpp', 'src/auth/pam_helper.cpp', 'src/auth/pam_conversation.cpp',

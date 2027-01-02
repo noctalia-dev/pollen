@@ -10,6 +10,10 @@
 namespace {
   using namespace greeter::pam;
 
+  int record(char event);
+
+  constexpr std::string_view kProvider = "keyring-";
+
   int batch(const pam_conv& conversation) {
     const pam_message info{PAM_TEXT_INFO, "batch"};
     const pam_message password{PAM_PROMPT_ECHO_OFF, "Password"};
@@ -84,6 +88,9 @@ namespace {
 } // namespace
 
 extern "C" int pam_sm_authenticate(pam_handle_t* pamh, int flags, int argc, const char** argv) {
+  if (argc >= 1 && std::string_view(argv[0]).starts_with(kProvider)) {
+    return record(argv[0][kProvider.size()]);
+  }
   const void* item = nullptr;
   if (argc != 1
       || !(static_cast<unsigned>(flags) & PAM_DISALLOW_NULL_AUTHTOK)
@@ -191,6 +198,9 @@ extern "C" int pam_sm_setcred(pam_handle_t*, int flags, int, const char**) {
 }
 
 extern "C" int pam_sm_open_session(pam_handle_t* pamh, int, int argc, const char** argv) {
+  if (argc >= 1 && std::string_view(argv[0]).starts_with(kProvider)) {
+    return record(argv[0][kProvider.size()]);
+  }
   const bool alternate = argc == 1 && std::string_view(argv[0]) == "alternate";
   const void* tty = nullptr;
   if (argc != 1

@@ -61,7 +61,11 @@ namespace greeter::manager {
     return Identity{entry->pw_name, entry->pw_uid, entry->pw_gid, entry->pw_dir, entry->pw_shell};
   }
 
-  PamSession::PamSession(Method method, int fd, int control) : m_greeter(false), m_channel{fd, method} {
+  PamSession::PamSession(Method method, int fd, int control, std::string_view keyring)
+      : m_greeter(false), m_channel{fd, method} {
+    if (method == Method::Interactive) {
+      m_keyring = std::string(pam::kKeyring) + "=" + std::string(keyring);
+    }
     if (method == Method::Interactive && control >= 0) {
       m_channel.requestFace = [control] {
         const auto request = Control::StartFace;
@@ -93,6 +97,8 @@ namespace greeter::manager {
     }
     m_handle = handle;
     if (!check(::pam_set_item(handle, PAM_TTY, tty.c_str()))
+        // Only interactive logins select a provider. The provider gets its token from PAM (greeter-manager).
+        || (!m_keyring.empty() && !check(::pam_putenv(handle, m_keyring.c_str())))
         || (!m_greeter && !check(::pam_authenticate(handle, PAM_DISALLOW_NULL_AUTHTOK)))
         || !matches()) {
       return false;

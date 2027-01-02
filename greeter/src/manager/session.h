@@ -31,7 +31,7 @@ namespace greeter::manager {
     // Only the dedicated greeter account starts without an authentication conversation.
     struct Greeter {};
     explicit PamSession(Greeter) : m_greeter(true), m_channel{-1} {}
-    PamSession(pam::Method method, int fd, int control = -1);
+    PamSession(pam::Method method, int fd, int control = -1, std::string_view keyring = "system");
     PamSession(const PamSession&) = delete;
     PamSession& operator=(const PamSession&) = delete;
     ~PamSession();
@@ -47,6 +47,7 @@ namespace greeter::manager {
     pam::SessionConversation m_channel;
     pam_handle_t* m_handle = nullptr;
     std::string m_name;
+    std::string m_keyring;
     int m_status = PAM_SYSTEM_ERR;
     enum class Phase { Initial, Authorized, Credentials, Open };
     Phase m_phase = Phase::Initial;

@@ -10,6 +10,9 @@ let
   cfg = dm.pollen-login;
   system = pkgs.stdenv.hostPlatform.system;
   toml = pkgs.formats.toml { };
+  settings = lib.recursiveUpdate cfg.settings (
+    lib.optionalAttrs (cfg.keyring != "system") { greeter.keyring = cfg.keyring; }
+  );
 in
 {
   _class = "nixos";
@@ -18,6 +21,22 @@ in
     enable = lib.mkEnableOption "Pollen Login for installed Wayland sessions";
     package = lib.mkPackageOption packages.${system} "pollen-greeter" {
       pkgsText = "pollen.packages.${system}";
+    };
+    keyring = lib.mkOption {
+      type = lib.types.enum [
+        "system"
+        "none"
+        "gnome"
+        "kwallet"
+        "oo7"
+      ];
+      default = cfg.settings.greeter.keyring or "system";
+      defaultText = lib.literalExpression ''cfg.settings.greeter.keyring or "system"'';
+      description = ''
+        Keyring to unlock through PAM on password sign-in. The system default
+        follows the login service's GNOME Keyring setting. Choose none to
+        disable the login manager's keyring hooks.
+      '';
     };
     settings = lib.mkOption {
       type = toml.type;
@@ -29,6 +48,10 @@ in
 
   config = lib.mkIf cfg.enable {
     assertions = [
+      {
+        assertion = (cfg.settings.greeter.keyring or cfg.keyring) == cfg.keyring;
+        message = "Set the Pollen Login keyring only once or use the same value in settings.greeter.keyring.";
+      }
       {
         assertion =
           !lib.any (
@@ -50,10 +73,14 @@ in
     environment.systemPackages = [
       cfg.package
       dm.sessionData.desktops
+    ]
+    ++ lib.optionals (cfg.keyring == "kwallet") [
+      pkgs.kdePackages.kwallet
+      pkgs.kdePackages.kwallet-pam
     ];
     environment.pathsToLink = [ "/share/wayland-sessions" ];
-    environment.etc."pollen-greeter/config.toml" = lib.mkIf (cfg.settings != { }) {
-      source = toml.generate "pollen-greeter-config.toml" cfg.settings;
+    environment.etc."pollen-greeter/config.toml" = lib.mkIf (settings != { }) {
+      source = toml.generate "pollen-greeter-config.toml" settings;
       # The login manager refuses symlinks for this file.
       mode = "0644";
     };
@@ -70,12 +97,25 @@ in
     security.pam.services.pollen-login-greeter.startSession = true;
     security.pam.services.pollen-login = {
       startSession = true;
-      enableGnomeKeyring = lib.mkDefault config.security.pam.services.login.enableGnomeKeyring;
+      enableGnomeKeyring =
+        if cfg.keyring == "system" then
+          lib.mkDefault config.security.pam.services.login.enableGnomeKeyring
+        else
+          cfg.keyring == "gnome";
+      kwallet.enable = lib.mkIf (cfg.keyring != "system") (cfg.keyring == "kwallet");
+      oo7.enable = lib.mkIf (cfg.keyring != "system") (cfg.keyring == "oo7");
+      rules.session.kwallet.settings = lib.mkIf (cfg.keyring == "kwallet") {
+        auto_start = true;
+        kwalletd = "${lib.getBin pkgs.kdePackages.kwallet}/bin/ksecretd";
+      };
     };
     services.dbus.packages = [ cfg.package ];
     security.polkit.enable = true;
 
-    systemd.packages = [ cfg.package ];
+    systemd.packages = [
+      cfg.package
+    ]
+    ++ lib.optional (cfg.keyring == "kwallet") pkgs.kdePackages.kwallet-pam;
     systemd.tmpfiles.packages = [ cfg.package ];
     systemd.defaultUnit = "graphical.target";
     # Keep tty1 reserved and the running session alive across nixos-rebuild switch.
