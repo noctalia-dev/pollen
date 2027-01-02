@@ -8,7 +8,9 @@
 #include "features/apps/app_icon.h"
 #include "features/displays/monitors.h"
 #include "i18n/i18n.h"
+#include "icons/icon_resolver.h"
 #include "pollen-desktop-ipc/window_controls.h"
+#include "render/codecs/icon_color_scheme.h"
 #include "render/core/async_texture_cache.h"
 #include "render/render_context.h"
 #include "ui/controls/input.h"
@@ -52,6 +54,7 @@ namespace pollen {
                 [this] {
                   // Repaint without replacing focused controls or touching their pending edits.
                   m_theme(selected(m_model, "theme.mode") == "Light", m_config.desktop().palette());
+                  updateIconColorScheme();
                   m_header.invalidateLogo();
                   if (m_navigation.atCategory() && m_navigation.query().empty() && canRefreshConfig()) {
                     // Category banners bake the palette into a texture when the screen is built. During an edit they
@@ -544,11 +547,28 @@ namespace pollen {
         && !(focus && focus->textInputClient());
   }
 
+  void SettingsWindow::updateIconColorScheme() {
+    IconResolver::setThemeName(m_config.desktop().iconTheme(m_model));
+    auto roots = IconResolver::colorSchemeThemeRoots();
+    if (roots == m_iconColorSchemeRoots && (roots.empty() || palette == m_iconColorSchemePalette)) {
+      return;
+    }
+    codecs::setIconColorScheme(roots, palette);
+    m_iconColorSchemeRoots = std::move(roots);
+    m_iconColorSchemePalette = palette;
+    if (auto* cache = m_render.asyncTextureCache()) {
+      cache->reloadResidentTextures();
+    }
+  }
+
   void SettingsWindow::applyEffects(std::uint16_t effects) {
     applyWindowStyle(m_model, m_render, effects);
     m_surface.setWindowControlsEnabled(styleEnabled(m_model, desktop::ipc::windowControls::id()));
     if (effects & Effect::Theme) {
       m_theme(selected(m_model, "theme.mode") == "Light", m_config.desktop().palette());
+    }
+    if (effects & (Effect::Theme | Effect::Rebuild)) {
+      updateIconColorScheme();
     }
     if (effects & Effect::Language) {
       i18n::Service::instance().setLanguage(selected(m_model, "shell.lang"));
