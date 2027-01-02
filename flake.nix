@@ -35,6 +35,7 @@
         pollen-session = pkgs.callPackage ./packaging/nix/pollen-session.nix { inherit pollen-desktop; };
       });
 
+      nixosModules.pollen-login = import ./packaging/nix/pollen-login.nix self.packages;
       homeModules = modulesFor "homeManager";
       hjemModules = modulesFor "hjem";
 

@@ -164,4 +164,35 @@ In a terminal-only session, the flake’s Pinentry uses `pinentry-curses` automa
 
 ## Use the Pollen login screen
 
-The flake’s `pollen-greeter` includes the lock screen and Pollen Login. Installing it keeps your current login manager. To use Pollen Login at startup, you still need to set up the greeter account, PAM and the systemd service. See the [Nix packaging notes](https://github.com/noctalia-dev/pollen/blob/main/packaging/nix/README.md#package-the-login-manager).
+The desktop setup above keeps your current login screen. To use Pollen Login instead, disable your current display manager and add these lines inside the configuration in `pollen.nix`.
+
+```nix
+imports = [ pollen.nixosModules.pollen-login ];
+services.displayManager.pollen-login.enable = true;
+```
+
+The module starts Pollen Login at boot and lists your installed Wayland sessions. Keep the desktop setup above if you want to sign in to Pollen. You can also use the login screen with another Wayland desktop.
+
+To keep your current session running while changing display managers, build the next boot configuration and reboot when ready.
+
+```sh
+sudo nixos-rebuild boot --flake .#my-pc
+```
+
+If you can’t sign in, select your previous generation in the boot menu.
+
+## Unlock with your face
+
+If you’ve already [set up Gaze on NixOS](https://gaze.gundulabs.com/main/guide/nixos.html) and enrolled your face, add this to `pollen.nix` to allow a face match instead of a password on the lock screen.
+
+```nix
+security.pam.services.pollen-unlock-face = {
+  gaze.enable = true;
+  unixAuth = false;
+  fprintAuth = false;
+};
+```
+
+The camera starts when the display wakes, the computer resumes or you interact with the lock screen. You can still type your password. This works with any login manager and leaves sign-in at boot unchanged.
+
+For fingerprint sign-in and unlock, see the [separate PAM services](https://github.com/noctalia-dev/pollen/blob/main/greeter/README.md#fingerprint-and-face-authentication).

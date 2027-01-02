@@ -65,22 +65,24 @@ systemd unit and a tmpfiles rule. The manager uses the flake’s Umbriel
 executable. Installing the package alone leaves your login manager unchanged.
 For a lock-only build, use `pollen-greeter.override { umbriel = null; }`.
 
-To run Pollen Login on NixOS, provision the [greeter account](../../greeter/README.md#greeter-account)
-and both [PAM policies](../../greeter/README.md#pam-policies).
-The package expects the user and group `pollen-greeter`. Add the package
-to `systemd.packages` and `systemd.tmpfiles.packages`. The tmpfiles rule
-creates `/var/lib/pollen-greeter` for session history. If the account uses a
-different home, create it separately.
+The [Pollen Login module](../../docs/install-nixos.md#use-the-pollen-login-screen)
+sets up the `pollen-greeter` system account, its private home at
+`/var/lib/pollen-greeter`, both [PAM policies](../../greeter/README.md#pam-policies)
+and the systemd service on tty1. It also registers the appearance service
+with D-Bus and enables Polkit. A rebuild leaves the running login manager
+alone until the next boot.
 
-For appearance sharing, register the package with `services.dbus.packages`
-and set `security.polkit.enable = true`. Set
-`systemd.services.pollen-login.restartIfChanged = false;` in your NixOS
-configuration to keep the login manager running across switches.
-Set `environment.pathsToLink = [ "/share/wayland-sessions" ];` to keep the
-session entries in the system profile, so Greeter can
-[offer the installed sessions](../../greeter/README.md#verify-the-installation).
+Register desktops with `services.displayManager.sessionPackages`.
+Pollen Login uses `services.displayManager.defaultSession` when an account
+has no saved choice. To customize the [login screen](../../greeter/README.md#customize-the-login-screen),
+set options under `services.displayManager.pollen-login.settings`.
 
-To supply the optional [greeter configuration](../../greeter/README.md#configure-the-greeter-account)
-through NixOS, set `environment.etc."pollen-greeter/config.toml".mode = "0644";`
-alongside its `text` or `source`. This installs a regular file. The login
-manager rejects symlinks for both the file and its containing directory.
+```nix
+services.displayManager.pollen-login.settings.appearance.theme_mode = "light";
+```
+
+The module writes these settings to a regular, root-owned
+`/etc/pollen-greeter/config.toml`. If you override the greeter account or
+history directory, provision them separately. A custom
+`services.displayManager.pollen-login.package` needs the login manager and
+its systemd unit.
