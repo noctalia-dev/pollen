@@ -33,12 +33,14 @@
 #include "render/scene/input_dispatcher.h"
 #include "ui/controls/select_dropdown_popup.h"
 #include "ui/drag_drop_controller.h"
+#include "ui/palette.h"
 #include "ui/setting_controls.h"
 #include "wayland/toplevel_surface.h"
 
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 class Box;
 class Flex;
@@ -96,6 +98,7 @@ namespace pollen {
           && !m_appPicker.isOpen();
     }
     void applyEffects(std::uint16_t effects);
+    void updateIconColorScheme();
     PageHost pageHost();
 
     WaylandConnection& m_wayland;
@@ -140,6 +143,9 @@ namespace pollen {
     float m_bodyWidth = 0, m_bodyHeight = 0;
     float m_restoreScroll = 0;
     std::uint32_t m_width = 0, m_height = 0;
+    // What updateIconColorScheme() last applied.
+    std::vector<std::string> m_iconColorSchemeRoots;
+    Palette m_iconColorSchemePalette{};
     bool m_chromeDirty = true, m_bodyDirty = true, m_actionsDirty = true, m_previewDirty = false;
     bool m_restoreFocus = false;
     Timer m_refreshTimer;
