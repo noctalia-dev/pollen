@@ -138,7 +138,7 @@ animation.windows_in.duration_ms = 150
 | `block_capture` | bool |  | Leave the surface out of screenshots and recordings. |
 | `blur` | bool |  | Enable/disable blur for the layer surface. |
 | `blur_ignore_alpha` | float |  | Skip blur below an alpha threshold. |
-| `blur_optimized` | bool |  | Override the global optimized-blur choice. |
+| `blur_optimized` | bool |  | Override the global optimized-blur choice. Pollen surfaces drawn as one shape share one choice: a panel attached to a bar follows the bar, and anything joined to the screen frame follows the frame. |
 | `blur_popups` | bool |  | Enable/disable blur for descendant XDG popups. |
 | `corner_radius` | int |  | Corner radius for blur and backdrop effects, 0 to 1000. Used only when the surface does not request its own blur region. |
 | `dim_behind` | float |  | Darken content below this layer on its output. `0.0`–`1.0`, default `0.0`. |

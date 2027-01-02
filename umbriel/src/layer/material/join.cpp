@@ -70,6 +70,7 @@ namespace umbriel::shellMaterial {
         }
       }
       lower.source = bar.source;
+      lower.optimizedBlur = bar.optimizedBlur;
       lower.material = *combined;
       upper.absorbed = true;
       upper.anchor->backing().hide();

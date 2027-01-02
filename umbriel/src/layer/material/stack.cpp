@@ -80,7 +80,14 @@ namespace umbriel::shellMaterial {
         if (surface != frame) {
           material.frame = 0;
         }
-        entries.push_back({.node = node, .layer = layer, .anchor = surface, .source = surface, .material = material});
+        entries.push_back(
+            {.node = node,
+             .layer = layer,
+             .anchor = surface,
+             .source = surface,
+             .material = material,
+             .optimizedBlur = layer->optimizedBlur()}
+        );
       }
     }
   }

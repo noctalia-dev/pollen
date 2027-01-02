@@ -34,7 +34,10 @@ namespace umbriel::shellMaterial {
         }
         m.depth = 0;
       }
-      reportFailure(anchor.backing().show(canvas, entry.layer->scene()->tree, m, anchor.current().opacity), anchor);
+      reportFailure(
+          anchor.backing().show(canvas, entry.layer->scene()->tree, m, anchor.current().opacity, entry.optimizedBlur),
+          anchor
+      );
     }
 
     Body panelBody(const Material& m) {
@@ -87,7 +90,7 @@ namespace umbriel::shellMaterial {
       std::vector<Entry*> parts;
       std::vector<wlr_scene_node*> nodes;
       std::vector<Body> obstacles;
-      Entry* paint = nullptr; // Its colors apply to the whole group.
+      Entry* paint = nullptr; // Its colors and blur apply to the whole group.
     };
 
     Group gather(std::span<Entry> entries, const Entry& id) {
@@ -254,7 +257,10 @@ namespace umbriel::shellMaterial {
         }
         const float opacity = anchor.current().opacity;
         reportFailure(
-            anchor.backing().showOutline(canvas, carrier.layer->scene()->tree, style, opacity, outline, clip), anchor
+            anchor.backing().showOutline(
+                canvas, carrier.layer->scene()->tree, style, opacity, group.paint->optimizedBlur, outline, clip
+            ),
+            anchor
         );
         if (start) {
           assigned.unite(clip);

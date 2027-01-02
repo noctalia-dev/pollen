@@ -24,9 +24,10 @@ namespace umbriel::shellMaterial {
   struct Entry {
     wlr_scene_node* node;
     LayerSurface* layer;
-    Surface* anchor;   // Draws the backing.
-    Surface* source;   // Decides how it looks.
-    Material material; // Output-local, with the configured shadow.
+    Surface* anchor;    // Draws the backing.
+    Surface* source;    // Decides how it looks.
+    Material material;  // Output-local, with the configured shadow.
+    bool optimizedBlur; // Follows `source`, whichever layer draws the backing.
     Body body{};
     Entry* group{};
     bool absorbed{};

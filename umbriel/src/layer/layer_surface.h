@@ -44,6 +44,8 @@ namespace umbriel {
     wlr_scene_layer_surface_v1* scene() const { return m_scene; }
     bool mapped() const { return m_mapped; }
     bool captureBlocked() const { return m_rule.blockCapture.value_or(false); }
+    // Whether its blur reuses the cached wallpaper blur: the layer rule, or else the global setting.
+    bool optimizedBlur() const;
     bool exclusiveKeyboard() const;
     bool acceptsKeyboard() const;
     bool hasKeyboardFocus() const;

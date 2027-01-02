@@ -57,11 +57,12 @@ namespace umbriel::shellMaterial {
     return true;
   }
 
-  bool Backing::place(wlr_scene_tree* tree, float opacity) {
+  bool Backing::place(wlr_scene_tree* tree, float opacity, bool optimizedBlur) {
     if (!ensureNode(tree)) {
       return false;
     }
     wlr_scene_blur_set_alpha(m_node, opacity);
+    wlr_scene_blur_set_should_only_blur_bottom_layer(m_node, optimizedBlur);
     wlr_scene_node_set_position(&m_node->node, -tree->node.x, -tree->node.y);
     return true;
   }
@@ -78,12 +79,12 @@ namespace umbriel::shellMaterial {
     return true;
   }
 
-  bool Backing::show(const Canvas& canvas, wlr_scene_tree* tree, Material material, float opacity) {
+  bool Backing::show(const Canvas& canvas, wlr_scene_tree* tree, Material material, float opacity, bool optimizedBlur) {
     fitCanvas(material, canvas);
     if (m_mask != nullptr) {
       hide();
     }
-    if (!place(tree, opacity)) {
+    if (!place(tree, opacity, optimizedBlur)) {
       return false;
     }
     const auto& old = m_node->shell;
@@ -105,11 +106,11 @@ namespace umbriel::shellMaterial {
   }
 
   bool Backing::showOutline(
-      const Canvas& canvas, wlr_scene_tree* tree, Material material, float opacity, const Outline& outline,
-      const Region& clip
+      const Canvas& canvas, wlr_scene_tree* tree, Material material, float opacity, bool optimizedBlur,
+      const Outline& outline, const Region& clip
   ) {
     fitCanvas(material, canvas);
-    if (!place(tree, opacity)) {
+    if (!place(tree, opacity, optimizedBlur)) {
       return false;
     }
     const auto& old = m_node->shell;

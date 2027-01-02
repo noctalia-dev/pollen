@@ -28,7 +28,7 @@ files = ["pollen-theme.toml"]
 
 ## `[appearance.blur]`
 
-Keep `optimized` on to reuse a blurred copy of the wallpaper. To blur live windows behind just one app or panel, set `blur_optimized = false` in a [window or layer rule](rules.md).
+Keep `optimized` on to reuse a blurred copy of the wallpaper. Windows, bars, panels and notifications then show the wallpaper through other windows. Menus and tooltips always blur what is behind them. To blur live windows behind just one app or panel, set `blur_optimized = false` in a [window or layer rule](rules.md).
 
 More passes spread the blur farther and cost more GPU time. A pass count or radius of 0 disables blur.
 

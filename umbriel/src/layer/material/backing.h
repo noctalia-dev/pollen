@@ -26,12 +26,14 @@ namespace umbriel::shellMaterial {
     Backing& operator=(const Backing&) = delete;
 
     void hide();
-    // Draws the body the material itself describes.
-    [[nodiscard]] bool show(const Canvas& canvas, wlr_scene_tree* tree, Material material, float opacity);
+    // Draws the body the material itself describes. `optimizedBlur` blurs the cached wallpaper instead of the live
+    // content behind the body.
+    [[nodiscard]] bool
+    show(const Canvas& canvas, wlr_scene_tree* tree, Material material, float opacity, bool optimizedBlur);
     // Draws the part of a shared outline inside `clip`.
     [[nodiscard]] bool showOutline(
-        const Canvas& canvas, wlr_scene_tree* tree, Material material, float opacity, const Outline& outline,
-        const Region& clip
+        const Canvas& canvas, wlr_scene_tree* tree, Material material, float opacity, bool optimizedBlur,
+        const Outline& outline, const Region& clip
     );
     // Draws only the shadow around a popup's window geometry, whose origin is the origin of `tree`.
     [[nodiscard]] bool showPopupShadow(wlr_scene_tree* tree, Material material, const wlr_box& geometry);
@@ -40,7 +42,7 @@ namespace umbriel::shellMaterial {
     static void onNodeDestroy(wl_listener* listener, void* data);
 
     bool ensureNode(wlr_scene_tree* tree);
-    bool place(wlr_scene_tree* tree, float opacity);
+    bool place(wlr_scene_tree* tree, float opacity, bool optimizedBlur);
     bool publish(const Canvas& canvas, const Material& material, const Region& clip, const Region& damage);
 
     wlr_scene_blur* m_node = nullptr;

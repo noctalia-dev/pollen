@@ -411,6 +411,8 @@ namespace umbriel {
     m_context.outputs.presentationChanged();
   }
 
+  bool LayerSurface::optimizedBlur() const { return m_rule.optimized.value_or(config().appearance.blur.optimized); }
+
   SurfaceBlurOptions LayerSurface::blurOptions() const {
     return SurfaceBlurOptions{
         .ignoreAlpha = static_cast<float>(m_rule.ignoreAlpha.value_or(0.0)),
@@ -491,7 +493,6 @@ namespace umbriel {
     const pixman_region32_t* clientRegion = nullptr;
     if (config().appearance.blur.clientRequests && m_material.alphaBlur(m_layerSurface->surface)) {
       options.enabled = true;
-      options.optimized = false;
       // Zero disables the renderer's stencil. Keep even the faintest nonzero 8-bit alpha.
       options.ignoreAlpha = std::max(options.ignoreAlpha, 0.5F / 255.0F);
     } else if (config().appearance.blur.clientRequests) {
