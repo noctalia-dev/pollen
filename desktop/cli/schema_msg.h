@@ -5,6 +5,7 @@
 #include "pollen-desktop-ipc/audio.h"
 #include "pollen-desktop-ipc/bar.h"
 #include "pollen-desktop-ipc/commands.h"
+#include "pollen-desktop-ipc/control_center.h"
 #include "theme/builtin_palette_names.h"
 #include "theme/scheme.h"
 
@@ -105,6 +106,8 @@ namespace pollen::desktop::cli {
       Positional{"path", "Dotted config path (e.g. theme.mode)", {}, true, false, false},
       Positional{"value", "TOML value; quote strings (e.g. \"'light'\")", {}, true, false, false},
   };
+  inline constexpr std::array<std::string_view, 1> kEditTargets{ipc::control_center::panel};
+  inline constexpr std::array kEditPositionals{Positional{"target", {}, kEditTargets, false, false, false}};
   inline constexpr std::array kMsgEffectsProfileSetPositionals{
       Positional{"kind", {}, kMsgEffectsProfileSetKindChoices, true, false, false},
       Positional{"profile", {}, {}, true, false, false},
@@ -347,13 +350,13 @@ namespace pollen::desktop::cli {
         pollen::desktop::ipc::cmd::configReload, "Reload the config file", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command desktopWidgetsEditOpen{
-        ipc::cmd::desktopWidgetsEditOpen, "Open the bar and desktop widget editor", {}, {}, {}, {}, {}, false
+        ipc::cmd::desktopWidgetsEditOpen, "Open Edit Mode", {}, {}, {}, kEditPositionals, {}, false
     };
     inline constexpr Command desktopWidgetsEditClose{
-        "desktop-widgets-edit-close", "Close the bar and desktop widget editor", {}, {}, {}, {}, {}, false
+        "desktop-widgets-edit-close", "Close Edit Mode", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command desktopWidgetsEditToggle{
-        "desktop-widgets-edit-toggle", "Toggle the bar and desktop widget editor", {}, {}, {}, {}, {}, false
+        "desktop-widgets-edit-toggle", "Toggle Edit Mode", {}, {}, {}, {}, {}, false
     };
     inline constexpr Command desktopWidgetsHide{
         "desktop-widgets-hide",

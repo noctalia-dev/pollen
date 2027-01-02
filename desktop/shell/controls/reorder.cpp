@@ -55,16 +55,16 @@ namespace shell::reorder {
     m_layer->parent()->removeChild(m_layer);
   }
 
-  void Overlay::sync(std::span<const Item> items, std::span<const Target> targets) {
+  void Overlay::sync(std::span<const Item> items, std::span<const Target> targets, bool scrolling) {
     auto* root = m_layer->parent();
     m_layer->setFrameSize(root->width(), root->height());
     m_preview->setFrameSize(root->width(), root->height());
     if (active()) {
       const auto pressed = std::ranges::find(m_sources, m_controller.activeSource(), &Source::node)->item.position;
-      const auto sameSource = [pressed](const Source& source, const Item& item) {
+      const auto sameSource = [pressed, scrolling](const Source& source, const Item& item) {
         return source.item.position == item.position
             && source.item.content == item.content
-            && (item.position != pressed || sameBounds(source.item.hit, item.hit));
+            && (scrolling || item.position != pressed || sameBounds(source.item.hit, item.hit));
       };
       if (!std::ranges::equal(m_sources, items, sameSource)
           || !std::ranges::equal(m_zones, targets, {}, &Zone::position, &Target::position)) {
@@ -88,7 +88,10 @@ namespace shell::reorder {
       }
       auto& source = m_sources[i];
       source.item = items[i];
-      place(*source.node, items[i].hit);
+      // Keep the grab and clipped preview fixed while scrolling (home_controls_test).
+      if (!scrolling || source.node != m_controller.activeSource()) {
+        place(*source.node, items[i].hit);
+      }
     }
     while (m_zones.size() > targets.size()) {
       auto& zone = m_zones.back();
@@ -173,11 +176,11 @@ namespace shell::reorder {
           continue;
         }
         part.proxy = static_cast<RenderProxyNode*>(pressed->addChild(std::make_unique<RenderProxyNode>(content)));
+        float x, y;
+        Node::absolutePosition(content, x, y);
+        part.proxy->setPosition(x - entry.hit.x, y - entry.hit.y);
+        part.proxy->setFrameSize(content->width(), content->height());
       }
-      float x, y;
-      Node::absolutePosition(content, x, y);
-      part.proxy->setPosition(x - entry.hit.x, y - entry.hit.y);
-      part.proxy->setFrameSize(content->width(), content->height());
     }
   }
 

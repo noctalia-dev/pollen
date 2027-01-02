@@ -20,6 +20,7 @@
 #include "ipc/lock.h"
 #include "pollen-desktop-ipc/client.h"
 #include "pollen-desktop-ipc/commands.h"
+#include "pollen-desktop-ipc/control_center.h"
 #include "ui/action_overlay.h"
 #include "ui/controls/image.h"
 #include "ui/option_section.h"
@@ -292,6 +293,26 @@ namespace pollen {
     addOptions(content, p, fields);
   }
 
+  std::unique_ptr<Button> Pages::editModeButton(std::string_view target) {
+    auto edit = button(
+        i18n::tr("settings.widgets.edit-desktop"), "pencil",
+        [this, target] {
+          const std::array args{target};
+          if (!desktop::ipc::command(
+                  desktop::ipc::socketPath(), desktop::ipc::cmd::desktopWidgetsEditOpen,
+                  std::span(args).first(target.empty() ? 0 : 1), {},
+                  std::chrono::steady_clock::now() + std::chrono::seconds(2)
+              )) {
+            m_page.toast.show(i18n::tr("settings.widgets.edit-desktop-error"), Notice::Error);
+          }
+        },
+        ButtonVariant::Outline
+    );
+    edit->inputArea()->setTabFocusKey(target.empty() ? "edit-desktop-widgets" : "edit-control-center");
+    edit->setEnabled(m_page.config.canEditDesktop());
+    return edit;
+  }
+
   void Pages::addOptions(Flex& content, const Page& p, const std::vector<const Setting*>& fields) {
     const bool bars = p.extra == PageExtra::BarManager;
     const bool unavailable = !m_page.config.umbriel().writable() && p.umbrielFields() == UmbrielFields::All;
@@ -357,24 +378,10 @@ namespace pollen {
     }
     m_host.controls.addSettingRows(*summary, essentials);
     if (p.extra == PageExtra::DesktopWidgets) {
-      auto edit = button(
-          i18n::tr("settings.widgets.edit-desktop"), "pencil",
-          [this] {
-            if (!desktop::ipc::command(
-                    desktop::ipc::socketPath(), desktop::ipc::cmd::desktopWidgetsEditOpen, {}, {},
-                    std::chrono::steady_clock::now() + std::chrono::seconds(2)
-                )) {
-              m_page.toast.show(i18n::tr("settings.widgets.edit-desktop-error"), Notice::Error);
-            }
-          },
-          ButtonVariant::Outline
-      );
-      edit->inputArea()->setTabFocusKey("edit-desktop-widgets");
-      edit->setEnabled(m_page.config.canEditDesktop());
       auto actions = row();
       actions->setPadding(0, Style::spaceMd, Style::spaceMd, Style::spaceMd);
       actions->setJustify(FlexJustify::End);
-      actions->addChild(std::move(edit));
+      actions->addChild(editModeButton());
       summary->addChild(std::move(actions));
     }
     if (bars) {
@@ -483,6 +490,12 @@ namespace pollen {
     }
     if (explanationOnly) {
       return;
+    }
+    if (p.id == desktop::ipc::control_center::panel) {
+      auto actions = row();
+      actions->setJustify(FlexJustify::End);
+      actions->addChild(editModeButton(desktop::ipc::control_center::panel));
+      content.addChild(std::move(actions));
     }
     if (p.view == PageView::Keybinds && !unavailable) {
       content.addChild(

@@ -28,6 +28,7 @@ public:
       : m_services(services), m_tabTitle(std::move(title)), m_adjustment(services.brightness) {}
 
   std::unique_ptr<Flex> create() override;
+  void setPreview(control_center::HomePreview& preview) { m_preview = &preview; }
   bool dragging() const;
   bool compact() const;
   void onFrameTick(float deltaMs, Renderer& renderer) override;
@@ -60,11 +61,6 @@ private:
   };
 
   struct View {
-    Flex* root = nullptr;
-    ScrollView* left = nullptr;
-    ScrollView* right = nullptr;
-    Node* divider = nullptr;
-    Flex* empty = nullptr;
     Flex* preview = nullptr;
     Image* wallpaper = nullptr;
     InputArea* wallpaperLink = nullptr;
@@ -125,6 +121,7 @@ private:
   control_center::TabTitle m_tabTitle;
   control_center::BrightnessAdjustment m_adjustment;
   View m_view;
+  control_center::HomePreview* m_preview = nullptr;
   bool m_active = false;
   bool m_syncingLevels = false;
   Timer m_clockTimer;

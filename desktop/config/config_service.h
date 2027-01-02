@@ -120,7 +120,9 @@ public:
   [[nodiscard]] bool setThemeColorScheme(PaletteSource source, std::string_view value);
   // File-defined widgets can be reset or hidden, not removed by the editor.
   DesktopWidgetsConfig desktopWidgetsBase() const;
-  bool setDesktopWidgetsState(const DesktopWidgetsConfig& original, const DesktopWidgetsConfig& draft);
+  bool setDesktopWidgetsState(
+      const DesktopWidgetsConfig& original, const DesktopWidgetsConfig& draft, const HomeLayoutEdits* home = nullptr
+  );
   const Config& barPreview() const { return m_barDraft ? m_barDraft->preview : m_config; }
   bool clearBarPreview();
   [[nodiscard]] bool stageBarEdits(

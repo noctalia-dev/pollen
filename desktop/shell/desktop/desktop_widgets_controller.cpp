@@ -44,7 +44,13 @@ void DesktopWidgetsController::registerIpc(IpcService& ipc) {
     }
     return {};
   };
-  ipc.bind(pollen::desktop::cli::msg::desktopWidgetsEditOpen, [edit](const IpcService::Args&) { return edit(true); });
+  ipc.bind(pollen::desktop::cli::msg::desktopWidgetsEditOpen, [this, edit](const IpcService::Args& args) {
+    auto opened = edit(true);
+    if (opened && !args.positionals.empty()) {
+      m_editor->setMode(DesktopWidgetsEditor::Mode::ControlCenter);
+    }
+    return opened;
+  });
   ipc.bind(pollen::desktop::cli::msg::desktopWidgetsEditClose, [edit](const IpcService::Args&) { return edit(false); });
   ipc.bind(pollen::desktop::cli::msg::desktopWidgetsEditToggle, [this, edit](const IpcService::Args&) {
     return edit(!isEditing());
@@ -233,7 +239,8 @@ bool DesktopWidgetsController::exitEdit(bool discard) {
     return true;
   }
   // Reload callbacks run synchronously. Keep the editor in charge until the commit succeeds.
-  if (!discard && !m_config->setDesktopWidgetsState(m_editor->original(), m_editor->snapshot())) {
+  if (!discard
+      && !m_config->setDesktopWidgetsState(m_editor->original(), m_editor->snapshot(), &m_editor->homeEdits())) {
     m_editor->showSaveError(m_config->lastMutationError());
     return false;
   }

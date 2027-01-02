@@ -4,12 +4,15 @@
 #include "scripting/script_api_context.h"
 #include "scripting/ui/ui_tree_reconciler.h"
 #include "scripting/ui_prelude.h"
+#include "shell/control_center/home_editor.h"
 #include "shell/control_center/tabs/home_tab.h"
 #include "shell/panel/panel_manager.h"
 #include "tests/test_check.h"
 #include "tests/ui_test_renderer.h"
 #include "ui/builders.h"
+#include "wayland/wayland_seat.h"
 
+#include <linux/input-event-codes.h>
 #include <nlohmann/json.hpp>
 
 namespace {
@@ -26,6 +29,75 @@ namespace {
     };
     visit(root);
     return found;
+  }
+
+  void editHome(UiTestRenderer& renderer, ConfigService& config) {
+    using Type = PointerEvent::Type;
+    using Lane = std::vector<std::string>;
+    UiPhaseScope layout(UiPhase::Layout);
+    for (const bool rtl : {false, true}) {
+      Style::setRtl(rtl);
+      auto draft = config.config().controlCenter;
+      draft.homeLeft = {"tile:wifi", "tile:bluetooth", "test/missing:card"};
+      draft.homeRight.clear();
+      std::unique_ptr<Node> scene;
+      auto home =
+          std::make_unique<HomeTab>(ControlCenterServices{.config = &config}, [](std::string_view tab) { return tab; });
+      control_center::HomeEditor editor(std::move(home), draft, nullptr);
+      const auto mount = [&] {
+        editor.unmount();
+        scene = ui::node({.width = 1280, .height = 720});
+        editor.mount(*scene, {}, config.config(), 100, 550);
+        scene->layout(renderer);
+        editor.layout(renderer);
+        auto views = descendants<ScrollView>(*scene);
+        TEST_CHECK(views.size() == 3);
+        return views;
+      };
+      auto views = mount();
+      const auto press = [&](const Node& item) {
+        float x, y;
+        Node::absolutePosition(&item, x, y);
+        x += item.width() * .5F;
+        y += item.height() * .5F;
+        editor.onPointerEvent({.type = Type::Enter, .sx = x, .sy = y});
+        editor.onPointerEvent({.type = Type::Button, .sx = x, .sy = y, .button = BTN_LEFT, .pressed = true});
+        TEST_CHECK(editor.active());
+      };
+      const auto drop = [&](float x, float y) {
+        editor.onPointerEvent({.type = Type::Motion, .sx = x, .sy = y});
+        TEST_CHECK(editor.onPointerEvent({.type = Type::Button, .sx = x, .sy = y, .button = BTN_LEFT}));
+      };
+
+      // A missing control remains draggable. Drop it between the two tiles.
+      const auto left = views[0]->contentViewportRect();
+      press(*views[0]->content()->children().back());
+      drop(left.x + left.width * .5F, left.y + 10);
+      TEST_CHECK(draft.homeLeft == Lane{"tile:wifi", "test/missing:card", "tile:bluetooth"});
+
+      views = mount();
+      const auto right = views[1]->contentViewportRect();
+      press(*descendants<SplitButton>(*views[0]).front());
+      drop(right.x + 20, right.y + 40);
+      TEST_CHECK(draft.homeLeft == Lane{"test/missing:card", "tile:bluetooth"});
+      TEST_CHECK(draft.homeRight == Lane{"tile:wifi"});
+
+      // Scroll the source column during a drag, then drop below the last visible row.
+      draft.homeLeft = Lane(20, "spacer");
+      draft.homeLeft.insert(draft.homeLeft.begin(), "calendar");
+      views = mount();
+      press(*views[0]->content()->children().front());
+      const float x = left.x + 20, y = left.y + left.height - 2;
+      editor.onPointerEvent({.type = Type::Motion, .sx = x, .sy = y});
+      TEST_CHECK(editor.scrollOnDrag(x, y, 16.F));
+      for (int i = 0; i < 100 && views[0]->scrollOffset() < views[0]->maxScrollOffset(); ++i) {
+        TEST_CHECK(editor.scrollOnDrag(x, y, 16.F));
+      }
+      TEST_CHECK(views[0]->scrollOffset() == views[0]->maxScrollOffset());
+      drop(x, y);
+      TEST_CHECK(draft.homeLeft.size() == 21 && draft.homeLeft.back() == "calendar");
+    }
+    Style::setRtl(false);
   }
 
   void pluginControls(UiTestRenderer& renderer) {
@@ -124,6 +196,7 @@ void checkHomeControls() {
   pluginControls(renderer);
   filledSlider(renderer);
   ConfigService config;
+  editHome(renderer, config);
   HomeTab home({.config = &config}, [](std::string_view tab) { return tab; });
   std::unique_ptr<Flex> root;
   const auto mount = [&](std::vector<std::string> left, std::vector<std::string> right, float height = 412) {

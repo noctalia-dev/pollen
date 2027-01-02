@@ -378,6 +378,14 @@
       "unavailable": "Brightness unavailable",
       "unknown-resolution": "Unknown resolution"
     },
+    "editor": {
+      "add": "Add controls",
+      "card": "Card",
+      "empty": "Drop controls here",
+      "hint": "Drag controls into place. Right-click to remove.",
+      "remove": "Drop here to remove",
+      "tile": "Tile"
+    },
     "home": {
       "account-settings": "Account settings",
       "cards": {
@@ -684,7 +692,7 @@
         "add": "Add",
         "cancel": "Cancel",
         "clone": "Duplicate (Ctrl+C, Ctrl+V to copy/paste)",
-        "discard": "Discard desktop and bar changes",
+        "discard": "Discard all changes in Edit Mode",
         "done": "Done",
         "flip-horizontal": "Flip Horizontal",
         "flip-vertical": "Flip Vertical",
@@ -699,6 +707,7 @@
         "trash": "Delete"
       },
       "bars": "Bars",
+      "control-center": "Control Center",
       "desktop": "Desktop",
       "dialogs": {
         "select-sticker-image": "Select Sticker Image"
@@ -1643,15 +1652,15 @@
             "label": "Set config value"
           },
           "desktop-widgets-edit-close": {
-            "description": "Close the bar and desktop widget editor",
+            "description": "Close Edit Mode",
             "label": "Exit edit mode"
           },
           "desktop-widgets-edit-open": {
-            "description": "Open the bar and desktop widget editor",
+            "description": "Open Edit Mode",
             "label": "Enter edit mode"
           },
           "desktop-widgets-edit-toggle": {
-            "description": "Toggle the bar and desktop widget editor",
+            "description": "Toggle Edit Mode",
             "label": "Toggle edit mode"
           },
           "desktop-widgets-hide": {

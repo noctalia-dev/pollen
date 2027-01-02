@@ -36,16 +36,15 @@ namespace {
   constexpr auto kMprisRefreshMinInterval = std::chrono::milliseconds(750);
 } // namespace
 
-ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) {
-  m_hasPowerServices = services.upower != nullptr || services.powerProfiles != nullptr;
-  m_config = services.config;
-  m_mpris = services.mpris;
-  m_notificationManager = services.notifications;
-  m_dependencies = services.dependencies;
-  m_tabs[tabIndex(TabId::Home)] = std::make_unique<HomeTab>(services, [this](std::string_view key) -> std::string_view {
+std::unique_ptr<HomeTab> ControlCenterPanel::createHome() const {
+  return std::make_unique<HomeTab>(m_services, [this](std::string_view key) -> std::string_view {
     const auto* const tab = std::ranges::find(kTabs, key, &TabMeta::key);
     return tab != kTabs.end() && isTabFeatureAvailable(tab->id) ? tab->titleKey : "";
   });
+}
+
+ControlCenterPanel::ControlCenterPanel(const ControlCenterServices& services) : m_services(services) {
+  m_tabs[tabIndex(TabId::Home)] = createHome();
   m_tabs[tabIndex(TabId::Media)] = std::make_unique<MediaTab>(
       services.mpris, services.httpClient, services.spectrum, services.config, services.wayland,
       PanelManager::instance().renderContext()
@@ -140,7 +139,8 @@ float ControlCenterPanel::measureContentHeight(Renderer&, float) {
 }
 
 PanelPlacement ControlCenterPanel::panelPlacement() const noexcept {
-  return m_config == nullptr ? PanelPlacement::Attached : m_config->config().shell.panel.controlCenterPlacement;
+  return m_services.config == nullptr ? PanelPlacement::Attached
+                                      : m_services.config->config().shell.panel.controlCenterPlacement;
 }
 
 bool ControlCenterPanel::dismissTransientUi() {
@@ -163,8 +163,8 @@ void ControlCenterPanel::create() {
     root()->setAnimationManager(m_animations);
   }
 
-  if (m_dependencies != nullptr) {
-    m_dependencies->rescan();
+  if (m_services.dependencies != nullptr) {
+    m_services.dependencies->rescan();
   }
 }
 
@@ -355,22 +355,22 @@ bool ControlCenterPanel::deferExternalRefresh() const {
 bool ControlCenterPanel::deferPointerRelayout() const { return deferExternalRefresh(); }
 
 bool ControlCenterPanel::isTabFeatureAvailable(TabId tab) const {
-  if (m_config == nullptr) {
+  if (m_services.config == nullptr) {
     switch (tab) {
     case TabId::Power:
-      return m_hasPowerServices;
+      return m_services.upower || m_services.powerProfiles;
     default:
       return true;
     }
   }
-  const auto& cfg = m_config->config();
+  const auto& cfg = m_services.config->config();
   switch (tab) {
   case TabId::Weather:
     return cfg.weather.enabled;
   case TabId::System:
     return cfg.system.monitor.enabled;
   case TabId::Power:
-    return m_hasPowerServices;
+    return m_services.upower || m_services.powerProfiles;
   default:
     return true;
   }
@@ -452,8 +452,8 @@ void ControlCenterPanel::loadTab(TabId tab) {
   }
 
   m_activeTab = tab;
-  if (tab == TabId::Notifications && m_notificationManager) {
-    m_notificationManager->markNotificationHistorySeen();
+  if (tab == TabId::Notifications && m_services.notifications) {
+    m_services.notifications->markNotificationHistorySeen();
   }
   auto& view = *m_tabs[tabIndex(tab)];
   view.setContentScale(contentScale());
@@ -478,7 +478,7 @@ void ControlCenterPanel::loadTab(TabId tab) {
 }
 
 void ControlCenterPanel::scheduleMprisRefreshFor(TabId tab) {
-  if (m_mpris == nullptr || m_mprisRefreshScheduled || (tab != TabId::Home && tab != TabId::Media)) {
+  if (m_services.mpris == nullptr || m_mprisRefreshScheduled || (tab != TabId::Home && tab != TabId::Media)) {
     return;
   }
 
@@ -491,10 +491,10 @@ void ControlCenterPanel::scheduleMprisRefreshFor(TabId tab) {
   m_mprisRefreshScheduled = true;
   DeferredCall::callLater([this] {
     m_mprisRefreshScheduled = false;
-    if (m_mpris == nullptr || !PanelManager::instance().isOpenPanel("control-center")) {
+    if (m_services.mpris == nullptr || !PanelManager::instance().isOpenPanel("control-center")) {
       return;
     }
-    m_mpris->refreshPlayers();
+    m_services.mpris->refreshPlayers();
     PanelManager::instance().requestUpdateOnly();
     PanelManager::instance().requestRedraw();
   });

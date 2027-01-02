@@ -105,6 +105,7 @@ namespace pollen::desktop::recovery {
 }
 
 class LauncherPanel;
+class ControlCenterPanel;
 class AccountsService;
 class BluetoothAgent;
 class BluetoothService;
@@ -166,10 +167,10 @@ private:
   void initUiRenderSurfacesAndSettings();
   void initLockScreenAndSession();
   void initInputDispatch();
-  void initPanelManagerAndPanels();
+  ControlCenterPanel& initPanelManagerAndPanels();
   void initNotificationAndOsd();
   void initBarAndLayout();
-  void initWidgetControllersAndCallbacks();
+  void initWidgetControllersAndCallbacks(ControlCenterPanel& controlCenter);
   // Single source of truth for surface (re)creation order: (re)builds every
   // per-output layer surface bottom-to-top. Called once after initUi() wiring
   // and on every output change so first-run stacking matches hot reload.

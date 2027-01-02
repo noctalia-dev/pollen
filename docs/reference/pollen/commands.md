@@ -322,9 +322,9 @@ To lock the screen or sign out, use [Umbriel’s actions](../umbriel/actions.md#
 
 | Command | What it does |
 | --- | --- |
-| `desktop-widgets-edit-close` | Close the bar and desktop widget editor |
-| `desktop-widgets-edit-open` | Open the bar and desktop widget editor |
-| `desktop-widgets-edit-toggle` | Toggle the bar and desktop widget editor |
+| `desktop-widgets-edit-close` | Save changes and close Edit Mode |
+| `desktop-widgets-edit-open [control-center]` | Open Edit Mode, optionally on [Control Center](../../controls.md#customize-home) |
+| `desktop-widgets-edit-toggle` | Toggle Edit Mode |
 | `desktop-widgets-hide` | Hide desktop widgets now (runtime only; does not change the saved setting) |
 | `desktop-widgets-show` | Show desktop widgets now (runtime only; does not change the saved setting) |
 | `desktop-widgets-toggle` | Toggle desktop widgets visibility (runtime only; does not change the saved setting) |

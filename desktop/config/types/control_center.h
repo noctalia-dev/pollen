@@ -32,6 +32,13 @@ struct ControlCenterConfig {
   bool operator==(const ControlCenterConfig&) const = default;
 };
 
+struct HomeLayoutEdits {
+  ControlCenterConfig original;
+  ControlCenterConfig draft;
+
+  bool changed() const { return original.homeLeft != draft.homeLeft || original.homeRight != draft.homeRight; }
+};
+
 // A plugin source: where plugin code comes from. `Git` is a repo URL the host
 // caches, updates, and exports plugin runtime files from; `Path` is an
 // immutable local directory (e.g. a Nix store path) the host treats read-only

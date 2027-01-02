@@ -73,6 +73,7 @@ public:
     std::string_view glyph;
   };
   std::vector<LauncherTabEntry> tabsForLauncher() const;
+  std::unique_ptr<HomeTab> createHome() const;
 
   void create() override;
   void onFrameTick(float deltaMs, Renderer& renderer) override;
@@ -161,11 +162,7 @@ private:
   std::size_t m_historyIndex = 0;
   TabId m_requestedTab = TabId::Home;
   TabId m_activeTab = TabId::Home;
-  ConfigService* m_config = nullptr;
-  MprisService* m_mpris = nullptr;
-  NotificationManager* m_notificationManager = nullptr;
-  DependencyService* m_dependencies = nullptr;
-  bool m_hasPowerServices = false;
+  ControlCenterServices m_services;
   bool m_mprisRefreshScheduled = false;
   std::chrono::steady_clock::time_point m_lastMprisRefreshAt;
 };

@@ -17,7 +17,13 @@ Click the arrow at the end of an audio slider to [switch speakers or headphones]
 
 ## Customize Home
 
-Open **Settings → Bars & Panels → Control Center**. Choose **Add control** beside **Left** or **Right** and search for a control to add at the bottom of that column. Drag controls to reorder them or move them between columns. Click a control or use its **Control actions** button to move or remove it without dragging. Removing a control from Home doesn’t turn off the feature.
+Right-click the desktop, choose **Edit Mode**, then select **Control Center**. You can also choose **Enter edit mode** in **Settings → Bars & Panels → Control Center**.
+
+Drag a control from **Add controls** into either column, or drag an existing control to move it. The line shows where it will land. Hold it near the top or bottom of a column to scroll. Right-click a control or drag it to **Drop here to remove**. Removing a control from Home doesn’t turn off the feature.
+
+Choose **Done** or press **Esc** to save changes to Home, bars and desktop widgets together. Choose **Cancel** to discard them.
+
+To work without dragging, use **Add control** and **Control actions** in Settings.
 
 A card takes a whole row. Two tiles next to each other share a row. Put a card between them to give each tile a row of its own. Each column scrolls separately. Empty one column for a narrower Home. If you remove everything, click **Customize Home** to start again.
 

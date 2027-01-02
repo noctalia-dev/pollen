@@ -26,7 +26,7 @@ Right-click the desktop, choose **Edit Mode**, then select **Bars** in the toolb
 
 **Shared layout** affects displays that share this bar’s widget list. **This display** affects only the current display. Switching desktop layouts doesn’t change the bars.
 
-Choose **Done** or press **Esc** to save both bar and desktop changes. Choose **Cancel** to discard both.
+Choose **Done** or press **Esc** to save all changes in Edit Mode. Choose **Cancel** to discard them.
 
 ## Add or move a widget
 

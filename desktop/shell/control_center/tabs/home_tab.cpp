@@ -24,7 +24,6 @@
 #include "ui/action_overlay.h"
 #include "ui/builders.h"
 #include "ui/controls/image.h"
-#include "ui/controls/scroll_view.h"
 #include "ui/split_pane_focus.h"
 
 #include <algorithm>
@@ -34,7 +33,6 @@
 
 namespace {
   constexpr float kAvatarSize = Style::controlHeightLg;
-  constexpr float kColumnInset = Style::panelPadding * 0.5F;
   constexpr float kArtworkSize = Style::controlHeightLg + Style::spaceLg;
   // The link rows and the media card share this inset, so their icons line up with the artwork.
   constexpr float kCardInset = Style::spaceMd;
@@ -421,7 +419,9 @@ void HomeTab::syncCalendar(const char* timeFormat) {
 }
 
 const BrightnessDisplay* HomeTab::currentDisplay() const {
-  return m_services.brightness ? m_services.brightness->findByOutput(PanelManager::instance().attachedPanelOutput())
+  return m_services.brightness ? m_services.brightness->findByOutput(
+                                     m_preview ? m_preview->output : PanelManager::instance().attachedPanelOutput()
+                                 )
                                : nullptr;
 }
 
@@ -729,8 +729,8 @@ std::unique_ptr<Flex> HomeTab::profileCard() {
 }
 
 bool HomeTab::compact() const {
-  if (m_view.root) {
-    return !m_view.left || !m_view.right;
+  if (m_controls.mounted()) {
+    return m_controls.compact();
   }
   if (!m_services.config) {
     return false;
@@ -740,73 +740,15 @@ bool HomeTab::compact() const {
 }
 
 std::unique_ptr<Flex> HomeTab::create() {
-  auto row = ui::row(
-      {.out = &m_view.root,
-       .align = FlexAlign::Stretch,
-       // Match the panel's side gutter, so each column is centered between the edge and the divider.
-       .gap = scaled(Style::panelPadding + control_center::kViewInset),
-       .paddingV = scaled(kColumnInset)}
+  return m_controls.build(
+      m_services, m_tabTitle, contentScale(), [this](control_center::HomeCard card) { return createCard(card); },
+      m_preview
   );
-  const auto addStack = [&](ScrollView*& scroll) {
-    row->addChild(
-        ui::scrollView(
-            {.out = &scroll,
-             .contentScale = contentScale(),
-             // Tiles have fractional widths. Keep their snapped edges inside the clip.
-             .viewportPaddingH = scaled(Style::borderWidth),
-             .viewportPaddingV = 0,
-             .flexGrow = 1.0F}
-        )
-    );
-    scroll->content()->setAlign(FlexAlign::Stretch);
-    scroll->content()->setGap(scaled(Style::spaceSm));
-    return scroll->content();
-  };
-  static const ControlCenterConfig defaults;
-  const auto& config = m_services.config ? m_services.config->config().controlCenter : defaults;
-  auto* left = config.homeLeft.empty() ? nullptr : addStack(m_view.left);
-  if (left && !config.homeRight.empty()) {
-    m_view.divider = row->addChild(ui::separator({}));
-  }
-  auto* right = config.homeRight.empty() ? nullptr : addStack(m_view.right);
-  m_controls.build(left, right, config, m_services, m_tabTitle, contentScale(), [this](control_center::HomeCard card) {
-    return createCard(card);
-  });
-  row->addChild(
-      ui::column(
-          {.out = &m_view.empty,
-           .align = FlexAlign::Center,
-           .justify = FlexJustify::Center,
-           .flexGrow = 1.0F,
-           .visible = false},
-          ui::button({.text = i18n::tr("control-center.home.customize"), .glyph = "settings", .onClick = [] {
-                        PanelManager::instance().openSettingsWindow("control-center");
-                      }})
-      )
-  );
-  return row;
 }
 
 void HomeTab::doLayout(Renderer& renderer, float width, float height) {
   auto& view = m_view;
-  m_controls.reconcileCards(renderer, contentScale());
-  bool empty = true;
-  for (auto* stack : {view.left, view.right}) {
-    if (stack) {
-      stack->content()->setMinHeight(std::max(0.0F, height - 2 * scaled(kColumnInset)));
-      empty = empty && std::ranges::none_of(stack->content()->children(), [](const auto& child) {
-                return child->visible() && !dynamic_cast<Spacer*>(child.get());
-              });
-    }
-  }
-  view.empty->setVisible(empty);
-  for (Node* node : {static_cast<Node*>(view.left), static_cast<Node*>(view.right), view.divider}) {
-    if (node) {
-      node->setVisible(!empty);
-    }
-  }
-  view.root->setSize(width, height);
-  view.root->layout(renderer);
+  m_controls.layout(renderer, contentScale(), width, height);
   for (auto [row, area] : view.links) {
     area->setFrameSize(row->width(), row->height());
   }
@@ -906,8 +848,11 @@ void HomeTab::onFrameTick(float, Renderer& renderer) {
 }
 
 void HomeTab::doUpdate(Renderer& renderer) {
-  if (!m_active || !m_view.root) {
+  if (!m_active || !m_controls.mounted()) {
     return;
+  }
+  if (m_preview) {
+    syncUptime();
   }
   syncGlance();
   m_controls.sync(panelCardOpacity());
@@ -927,7 +872,7 @@ void HomeTab::doUpdate(Renderer& renderer) {
 
 void HomeTab::syncWallpaper(Renderer& renderer) {
   const auto preview = m_services.wallpaper
-      ? m_services.wallpaper->preview(PanelManager::instance().attachedPanelOutput())
+      ? m_services.wallpaper->preview(m_preview ? m_preview->output : PanelManager::instance().attachedPanelOutput())
       : Wallpaper::Preview{};
   const bool empty = !preview.texture.valid() && preview.background.a == 0.0F;
   m_view.wallpaper->setExternalTexture(renderer, preview.texture);
@@ -952,6 +897,9 @@ void HomeTab::setActive(bool active) {
   }
   m_active = active;
   m_controls.setActive(active);
+  if (m_preview) {
+    return;
+  }
   if (active) {
     if (m_view.preview && m_services.wallpaper) {
       m_wallpaperChanged =
@@ -984,4 +932,5 @@ void HomeTab::onClose() {
   setActive(false);
   m_view = {};
   m_controls.onClose();
+  m_preview = nullptr;
 }

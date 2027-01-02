@@ -356,20 +356,6 @@ void ConfigService::setPluginsAutoUpdate(PluginAutoUpdateMode mode) {
   fireReloadCallbacks();
 }
 
-namespace {
-
-  DesktopWidgetsConfig readDesktopWidgets(const toml::table& root) {
-    namespace schema = pollen::desktop::config::schema;
-    DesktopWidgetsConfig layout;
-    if (const auto* section = root["desktop_widgets"].as_table()) {
-      schema::Diagnostics diagnostics;
-      schema::readInto(*section, layout, schema::desktopWidgetsSchema(), "desktop_widgets", diagnostics);
-    }
-    return layout;
-  }
-
-} // namespace
-
 DesktopWidgetsConfig ConfigService::desktopWidgetsBase() const {
   using namespace pollen::desktop::config;
   const auto files = mergeConfigWithIncludes(m_configDir, systemConfigDirs());
@@ -380,11 +366,14 @@ DesktopWidgetsConfig ConfigService::desktopWidgetsBase() const {
   return base;
 }
 
-bool ConfigService::setDesktopWidgetsState(const DesktopWidgetsConfig& original, const DesktopWidgetsConfig& draft) {
+bool ConfigService::setDesktopWidgetsState(
+    const DesktopWidgetsConfig& original, const DesktopWidgetsConfig& draft, const HomeLayoutEdits* home
+) {
   using namespace pollen::desktop::config;
   m_lastMutationError.clear();
   const bool desktopChanged = !desktopWidgetLayoutsEqual(original, draft);
-  if (!desktopChanged && !m_barDraft) {
+  const bool homeChanged = home && home->changed();
+  if (!desktopChanged && !m_barDraft && !homeChanged) {
     return true;
   }
   if (m_overridesPath.empty()) {
@@ -418,11 +407,17 @@ bool ConfigService::setDesktopWidgetsState(const DesktopWidgetsConfig& original,
     return false;
   }
   const auto base = readDesktopWidgets(files.merged);
+  const auto homeBase = readControlCenter(files.merged);
   files.origins.record(m_overridesPath, latest);
   mergeSettings(files.merged, latest);
   const auto baseline = validateMergedConfig(files.merged, files.origins);
   if (m_barDraft) {
     replaceBarTables(latest, m_barDraft->overrides);
+  }
+  if (homeChanged && !applyHomeEdits(latest, homeBase, readControlCenter(files.merged), *home)) {
+    m_lastMutationError =
+        "The Control Center layout changed outside the editor. Cancel your changes and reopen Edit Mode.";
+    return false;
   }
   if (!desktopChanged) {
     return commitOverrideTable(std::move(latest), nullptr, {.baseline = &baseline});

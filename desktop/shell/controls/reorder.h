@@ -73,9 +73,10 @@ namespace shell::reorder {
   public:
     Overlay(Node& root, float scale, InputDispatcher::CursorShapeCallback cursor, std::function<bool(Move)> accepts);
     ~Overlay();
-    void sync(std::span<const Item> items, std::span<const Target> targets);
+    void sync(std::span<const Item> items, std::span<const Target> targets, bool scrolling = false);
     std::optional<Move> onPointerEvent(const PointerEvent& event);
     void cancel();
+    bool dragging() const noexcept { return m_controller.state() == DragDropController::State::Dragging; }
     bool active() const noexcept { return m_controller.state() != DragDropController::State::Idle; }
 
   private:

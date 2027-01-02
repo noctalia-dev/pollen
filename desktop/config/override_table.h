@@ -16,6 +16,13 @@ namespace pollen::desktop::config {
   // Serializes one override value into `table[key]` using the on-disk TOML shape.
   void insertOverrideValue(toml::table& table, std::string_view key, const ConfigOverrideValue& value);
 
+  DesktopWidgetsConfig readDesktopWidgets(const toml::table& root);
+  ControlCenterConfig readControlCenter(const toml::table& root);
+  [[nodiscard]] bool applyHomeEdits(
+      toml::table& overrides, const ControlCenterConfig& base, const ControlCenterConfig& current,
+      const HomeLayoutEdits& edits
+  );
+
   // Patch only edited leaves. A return to the file value removes the corresponding override.
   void applyDesktopWidgetEdits(
       toml::table& overrides, const DesktopWidgetsConfig& base, const DesktopWidgetsConfig& original,

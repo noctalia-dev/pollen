@@ -56,6 +56,16 @@ namespace pollen::desktop::config {
 
   namespace {
 
+    template <class Layout>
+    Layout readLayout(const toml::table& root, std::string_view key, const schema::Schema<Layout>& fields) {
+      Layout layout;
+      if (const auto* section = root[key].as_table()) {
+        schema::Diagnostics diagnostics;
+        schema::readInto(*section, layout, fields, key, diagnostics);
+      }
+      return layout;
+    }
+
     bool sameValue(const toml::table& a, const toml::table& b, std::string_view key) {
       const auto left = a[key];
       const auto right = b[key];
@@ -93,6 +103,38 @@ namespace pollen::desktop::config {
     }
 
   } // namespace
+
+  DesktopWidgetsConfig readDesktopWidgets(const toml::table& root) {
+    return readLayout(root, "desktop_widgets", schema::desktopWidgetsSchema());
+  }
+
+  ControlCenterConfig readControlCenter(const toml::table& root) {
+    return readLayout(root, "control_center", schema::controlCenterSchema());
+  }
+
+  bool applyHomeEdits(
+      toml::table& overrides, const ControlCenterConfig& base, const ControlCenterConfig& current,
+      const HomeLayoutEdits& edits
+  ) {
+    // A move can change both columns. Check the pair before writing either one (desktop_widgets_config_test).
+    if (current.homeLeft != edits.original.homeLeft || current.homeRight != edits.original.homeRight) {
+      return false;
+    }
+    const auto patch = [&](const char* key, auto member) {
+      const auto& value = edits.draft.*member;
+      if (value == edits.original.*member) {
+        return;
+      }
+      if (value == base.*member) {
+        eraseOverridePath(overrides, {"control_center", key});
+      } else {
+        insertOverrideValue(*ensureTable(overrides, "control_center"), key, value);
+      }
+    };
+    patch(ipc::control_center::kHomeLeft, &ControlCenterConfig::homeLeft);
+    patch(ipc::control_center::kHomeRight, &ControlCenterConfig::homeRight);
+    return true;
+  }
 
   void applyDesktopWidgetEdits(
       toml::table& overrides, const DesktopWidgetsConfig& base, const DesktopWidgetsConfig& original,

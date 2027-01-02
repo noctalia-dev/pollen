@@ -121,6 +121,7 @@ _desktop_shell_sources = files(
   'control_center/control_center_panel.cpp',
   'control_center/control_registry.cpp',
   'control_center/home_controls.cpp',
+  'control_center/home_editor.cpp',
   'control_center/plugin_control.cpp',
   'control_center/tab.cpp',
   'control_center/tabs/audio/audio_tab.cpp',

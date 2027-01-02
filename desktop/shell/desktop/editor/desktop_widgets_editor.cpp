@@ -9,6 +9,7 @@
 #include "render/render_context.h"
 #include "render/scene/input_area.h"
 #include "shell/bar/bar.h"
+#include "shell/control_center/home_editor.h"
 #include "shell/desktop/desktop_widget_layout.h"
 #include "shell/tooltip/tooltip_manager.h"
 #include "shell/wallpaper/wallpaper.h"
@@ -27,6 +28,7 @@ void DesktopWidgetsEditor::initialize(const DesktopWidgetServices& services) {
   m_config = services.config;
   m_wallpaper = services.wallpaper;
   m_bar = &services.bar;
+  m_controlCenter = &services.controlCenter;
   m_setDesktopEditing = services.setDesktopEditing;
   m_renderContext = services.renderContext;
   m_factory = std::make_unique<DesktopWidgetFactory>(services.runtime);
@@ -45,7 +47,9 @@ void DesktopWidgetsEditor::open(const DesktopWidgetsConfig& snapshot) {
   m_session = std::make_shared<int>(0);
   m_base = m_config->desktopWidgetsBase();
   m_original = snapshot;
-  m_editingBars = !snapshot.enabled;
+  m_mode = snapshot.enabled ? Mode::Desktop : Mode::Bars;
+  const auto& home = m_config->config().controlCenter;
+  m_homeEdits = {home, home};
   m_snapshot = snapshot;
   m_activeOutput = m_wayland->lastPointerOutput();
   onKeyboardModifiers(m_wayland->keyboardModifiers());
@@ -89,6 +93,7 @@ void DesktopWidgetsEditor::close() {
   m_base = {};
   m_original = {};
   m_snapshot = {};
+  m_homeEdits = {};
 }
 
 void DesktopWidgetsEditor::deferEditorMutation(std::function<void()> action) {
@@ -215,14 +220,14 @@ void DesktopWidgetsEditor::activateOutput(wl_output* output) {
 
 void DesktopWidgetsEditor::syncEditing(bool open) {
   m_setDesktopEditing(open);
-  m_bar->setDesktopEditing(!open ? BarEditMode::Off : m_editingBars ? BarEditMode::Bars : BarEditMode::Desktop);
+  m_bar->setDesktopEditing(!open ? BarEditMode::Off : m_mode == Mode::Bars ? BarEditMode::Bars : BarEditMode::Desktop);
 }
 
-void DesktopWidgetsEditor::setEditingBars(bool bars) {
-  if (m_editingBars == bars || m_drag.mode != DragMode::None) {
+void DesktopWidgetsEditor::setMode(Mode mode) {
+  if (m_mode == mode || m_drag.mode != DragMode::None) {
     return;
   }
-  m_editingBars = bars;
+  m_mode = mode;
   m_inspectorOpen = false;
   for (auto& overlay : m_surfaces) {
     overlay->toolbarMenu = ToolbarMenu::Closed;
@@ -309,6 +314,9 @@ void DesktopWidgetsEditor::createSurface(const WaylandOutput& output) {
     }
     m_renderContext->makeCurrent(rawOverlay->surface->renderTarget());
     Renderer& renderer = rawOverlay->surface->renderTarget().renderer();
+    if (rawOverlay->home && rawOverlay->home->scrollOnDrag(m_currentEventSceneX, m_currentEventSceneY, deltaMs)) {
+      rawOverlay->surface->requestFrameTick();
+    }
     for (auto& [id, view] : rawOverlay->views) {
       (void)id;
       if (view.widget != nullptr && view.widget->needsFrameTick()) {
@@ -471,12 +479,12 @@ bool DesktopWidgetsEditor::onPointerEvent(const PointerEvent& event) {
 
   OverlaySurface* surface = findSurface(eventSurface);
   if (surface == nullptr) {
-    if (!m_editingBars
+    if (m_mode != Mode::Bars
         && event.type == PointerEvent::Type::Button
         && event.pressed
         && (event.button == BTN_LEFT || event.button == BTN_RIGHT)
         && m_bar->popupParentContextForSurface(eventSurface)) {
-      setEditingBars(true);
+      setMode(Mode::Bars);
       return true;
     }
     return false;
@@ -491,6 +499,26 @@ bool DesktopWidgetsEditor::onPointerEvent(const PointerEvent& event) {
     if (from && to) {
       m_currentEventSceneX += static_cast<float>(from->logicalX) - static_cast<float>(to->logicalX);
       m_currentEventSceneY += static_cast<float>(from->logicalY) - static_cast<float>(to->logicalY);
+    }
+  }
+
+  if (surface->home && surface->sceneRoot && !surface->sceneRebuildRequested && m_drag.mode == DragMode::None) {
+    auto& home = *surface->home;
+    const bool captured = home.active();
+    if (captured
+        || (!surface->inputDispatcher.pointerCaptured()
+            && !surface->toolbar->containsScenePoint(m_currentEventSceneX, m_currentEventSceneY))) {
+      if (home.onPointerEvent(event)) {
+        requestLayout();
+        return true;
+      }
+      if (captured || home.active()) {
+        if (event.type == PointerEvent::Type::Motion) {
+          surface->surface->requestFrameTick();
+        }
+        surface->surface->requestRedraw();
+        return true;
+      }
     }
   }
 
@@ -623,7 +651,7 @@ bool DesktopWidgetsEditor::onKeyboardEvent(const KeyboardEvent& event) {
     return true;
   }
 
-  if (m_editingBars || focused != nullptr || m_drag.mode != DragMode::None) {
+  if (m_mode != Mode::Desktop || focused != nullptr || m_drag.mode != DragMode::None) {
     return true;
   }
   if (KeySymbol::isBackspaceOrDelete(event.sym)) {
@@ -670,7 +698,7 @@ void DesktopWidgetsEditor::onOutputChange() {
 }
 
 bool DesktopWidgetsEditor::OverlaySurface::wantsSecondTicks() const {
-  return std::ranges::any_of(views, [](const auto& entry) { return entry.second.widget->wantsSecondTicks(); });
+  return home || std::ranges::any_of(views, [](const auto& entry) { return entry.second.widget->wantsSecondTicks(); });
 }
 
 bool DesktopWidgetsEditor::wantsSecondTicks() const {

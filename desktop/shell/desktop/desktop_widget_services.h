@@ -6,6 +6,7 @@ class Bar;
 class ClipboardService;
 class CalendarService;
 class ConfigService;
+class ControlCenterPanel;
 class FileWatcher;
 class HttpClient;
 class MprisService;
@@ -46,6 +47,7 @@ struct DesktopWidgetRuntimeServices {
 struct DesktopWidgetServices {
   WaylandConnection& wayland;
   Bar& bar;
+  ControlCenterPanel& controlCenter;
   ConfigService* config = nullptr;
   RenderContext* renderContext = nullptr;
   DesktopWidgetRuntimeServices runtime;

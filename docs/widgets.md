@@ -15,9 +15,9 @@ Desktop widgets sit over your wallpaper. They stay in place when you open and cl
 ## Place a widget
 
 1. Right-click the desktop and choose **Edit Mode**, or choose **Enter edit mode** in **Settings → Desktop**. The editor covers your windows without moving them.
-2. In **Desktop**, choose a widget, such as a clock, and click **+**. If desktop widgets are disabled, only [Bars](bar.md) is available.
+2. In **Desktop**, choose a widget, such as a clock, and click **+**. If desktop widgets are disabled, you can still edit [Bars](bar.md) and [Control Center](controls.md#customize-home).
 3. Drag the widget into place. Drag a corner to resize it, or drag the outer ring to rotate it.
-4. Choose **Done** or press **Esc** to save both desktop and bar changes. Choose **Cancel** to discard both.
+4. Choose **Done** or press **Esc** to save all changes in Edit Mode. Choose **Cancel** to discard them.
 
 Click a widget to select it. Right-click or double-click it to open its settings. Click empty space to dismiss them. Leave the editor before trying to press a button on the widget.
 
@@ -41,7 +41,7 @@ A new monitor starts empty. If you unplug a monitor, its widgets wait for it to 
 
 Choose **Desktop layout** to switch layouts, create an empty layout or duplicate the current one. A layout holds desktop widgets for all screens, including disconnected monitors. It doesn’t include bars. Changing the wallpaper doesn’t switch layouts.
 
-Switching layouts or selecting **Bars** keeps your unsaved edits. To return, select **Desktop** or click a desktop widget.
+Switching layouts or selecting **Bars** or **Control Center** keeps your unsaved edits. Select **Desktop** to return.
 
 You can rename or delete layouts you created in the editor, except `default`. Deleting the active layout switches back to `default`.
 
@@ -49,4 +49,4 @@ You can rename or delete layouts you created in the editor, except `default`. De
 
 Select a widget and choose **Reset settings** to undo its custom styling. Press **Delete** to remove a widget you added in the editor. For widgets defined in your configuration file, **Reset settings** goes back to the file’s settings and **Reset widget** also restores its position. You can also hide them.
 
-If saving fails or a layout you edited changed outside the editor, your edits stay visible. Retry the save or choose **Cancel** to discard your desktop and bar changes.
+If saving fails or a layout you edited changed outside the editor, your edits stay visible. Retry the save or choose **Cancel** to discard all changes in Edit Mode.

@@ -24,8 +24,8 @@ void DesktopWidgetsEditor::OverlaySurface::setToolbarMenu(ToolbarMenu menu) {
 
 void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& editor) {
   const float available = sceneRoot->width();
-  const bool compact = available < 820;
-  const bool tiny = available < 560;
+  const bool compact = available < 980;
+  const bool tiny = available < 720;
   const bool more = toolbarMenu == ToolbarMenu::More;
   const bool profiles = !more && toolbarMenu != ToolbarMenu::Closed;
   const float menuWidth = std::min(380.0F, available);
@@ -62,28 +62,38 @@ void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& ed
   Button* profileButton = nullptr;
   Button* moreButton = nullptr;
   std::unique_ptr<Flex> menu;
+  std::vector<ui::SegmentedOption> options;
+  std::vector<Mode> modes;
+  const auto addMode = [&](Mode mode, const char* key, const char* icon) {
+    const auto title = i18n::tr(key);
+    modes.push_back(mode);
+    options.push_back({.label = tiny ? "" : title, .glyph = tiny ? icon : "", .tooltip = title});
+  };
   if (editor.m_original.enabled) {
-    const auto desktop = i18n::tr("desktop-widgets.editor.desktop");
-    const auto bars = i18n::tr("desktop-widgets.editor.bars");
-    header->addChild(
-        ui::segmented({
-            .options =
-                std::vector<ui::SegmentedOption>{
-                    {.label = tiny ? "" : desktop, .glyph = tiny ? "device-desktop" : "", .tooltip = desktop},
-                    {.label = tiny ? "" : bars, .glyph = tiny ? "layout-navbar" : "", .tooltip = bars}
-                },
-            .selectedIndex = editor.m_editingBars ? 1U : 0U,
-            .compact = true,
-            .height = kControl,
-            .onChange = [&editor](std::size_t i) { editor.setEditingBars(i == 1); },
-        })
-    );
+    addMode(Mode::Desktop, "desktop-widgets.editor.desktop", "device-desktop");
   }
-  if (editor.m_editingBars) {
+  addMode(Mode::Bars, "desktop-widgets.editor.bars", "layout-navbar");
+  addMode(Mode::ControlCenter, "desktop-widgets.editor.control-center", "adjustments-horizontal");
+  header->addChild(
+      ui::segmented({
+          .options = std::move(options),
+          .selectedIndex = static_cast<std::size_t>(std::ranges::find(modes, editor.m_mode) - modes.begin()),
+          .compact = true,
+          .height = kControl,
+          .onChange = [&editor, modes = std::move(modes)](std::size_t i) { editor.setMode(modes.at(i)); },
+      })
+  );
+  if (editor.m_mode != Mode::Desktop) {
     panel->layout(surface->renderTarget().renderer());
     const float room = available - panel->width() - 2.F * (tiny ? kControl : 84.F) - 3.F * Style::spaceMd;
     if (room > 0.F) {
-      header->addChild(ui::label({.text = i18n::tr("bar-editor.hint"), .maxWidth = room, .maxLines = 4}));
+      header->addChild(
+          ui::label(
+              {.text = i18n::tr(editor.m_mode == Mode::Bars ? "bar-editor.hint" : "control-center.editor.hint"),
+               .maxWidth = room,
+               .maxLines = 4}
+          )
+      );
     }
   } else {
     if (!compact) {
@@ -328,7 +338,7 @@ void DesktopWidgetsEditor::OverlaySurface::buildToolbar(DesktopWidgetsEditor& ed
     toolbarX = std::round((sceneRoot->width() - width) * 0.5F);
     toolbarY = kEdgeClearance;
   }
-  if (editor.m_editingBars) {
+  if (editor.m_mode == Mode::Bars) {
     buildBarLabels(editor);
   }
   editor.clampToolbarPosition(*this, width, height);

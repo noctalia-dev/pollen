@@ -4,6 +4,8 @@
 #include "shell/bar/bar.h"
 #include "shell/bar/bar_reserved_zone.h"
 #include "shell/bar/widget_reorder.h"
+#include "shell/control_center/control_center_panel.h"
+#include "shell/control_center/home_editor.h"
 #include "shell/desktop/desktop_widget_layout.h"
 #include "shell/desktop/editor/desktop_widgets_editor.h"
 #include "shell/dialogs/dialog_popup_host.h"
@@ -74,6 +76,9 @@ void DesktopWidgetsEditor::OverlaySurface::clearScene() {
   inputDispatcher.setSceneRoot(nullptr);
   TooltipManager::instance().forceDestroyForParent(surface->layerSurface());
   surface->setSceneRoot(nullptr);
+  if (home) {
+    home->unmount();
+  }
   views.clear();
   borders.clear();
   sceneRoot.reset();
@@ -187,13 +192,27 @@ void DesktopWidgetsEditor::OverlaySurface::rebuild(DesktopWidgetsEditor& editor)
   wallpaper = static_cast<WallpaperNode*>(sceneRoot->addChild(std::make_unique<WallpaperNode>()));
   wallpaper->setSize(width, height);
   syncWallpaper(editor);
-  if (!editor.m_original.enabled) {
+  if (editor.m_mode != Mode::ControlCenter) {
+    home.reset();
+  }
+  if (!editor.m_original.enabled || editor.m_mode == Mode::ControlCenter) {
     buildToolbar(editor);
+    if (editor.m_mode == Mode::ControlCenter) {
+      if (!home) {
+        home = std::make_unique<control_center::HomeEditor>(
+            editor.m_controlCenter->createHome(), editor.m_homeEdits.draft, output
+        );
+      }
+      home->mount(
+          *sceneRoot, [wayland = editor.m_wayland](auto serial, auto shape) { wayland->setCursorShape(serial, shape); },
+          editor.m_config->config(), kEdgeClearance + toolbar->height() + Style::spaceMd, height - kEdgeClearance
+      );
+    }
     surface->setSceneRoot(sceneRoot.get());
     inputDispatcher.setSceneRoot(sceneRoot.get());
     return;
   }
-  if (!editor.m_editingBars) {
+  if (editor.m_mode == Mode::Desktop) {
     sceneRoot->addChild(
         ui::inputArea({
             .frameWidth = width,
@@ -240,9 +259,9 @@ void DesktopWidgetsEditor::OverlaySurface::rebuild(DesktopWidgetsEditor& editor)
           if (!data.pressed || editor.m_drag.mode != DragMode::None) {
             return;
           }
-          if (editor.m_editingBars) {
+          if (editor.m_mode == Mode::Bars) {
             editor.setSingleSelection(id);
-            editor.setEditingBars(false);
+            editor.setMode(Mode::Desktop);
             return;
           }
           if (data.button == BTN_RIGHT) {
@@ -261,7 +280,7 @@ void DesktopWidgetsEditor::OverlaySurface::rebuild(DesktopWidgetsEditor& editor)
     body->addChild(std::move(root));
     sceneRoot->addChild(std::move(body));
   }
-  if (!editor.m_editingBars) {
+  if (editor.m_mode == Mode::Desktop) {
     buildSelection(editor);
   }
   buildToolbar(editor);
@@ -291,7 +310,7 @@ void DesktopWidgetsEditor::prepareFrame(OverlaySurface& surface, bool needsUpdat
   const bool rebuild = std::exchange(surface.sceneRebuildRequested, false) || !surface.sceneRoot;
   if (rebuild) {
     surface.rebuild(*this);
-  } else if (m_original.enabled && (needsUpdate || needsLayout)) {
+  } else if (!surface.home && m_original.enabled && (needsUpdate || needsLayout)) {
     for (const auto& draft : m_snapshot.widgets()) {
       const auto it = surface.views.find(draft.id);
       if (it == surface.views.end()) {
@@ -312,6 +331,9 @@ void DesktopWidgetsEditor::prepareFrame(OverlaySurface& surface, bool needsUpdat
   }
   if (needsLayout || rebuild) {
     surface.sceneRoot->layout(renderer);
+  }
+  if (surface.home && (needsUpdate || needsLayout || rebuild)) {
+    surface.home->layout(renderer);
   }
   if (std::ranges::any_of(surface.views, [](const auto& entry) { return entry.second.widget->needsFrameTick(); })) {
     surface.surface->requestFrameTick();

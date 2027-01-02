@@ -19,6 +19,10 @@
 #include <unordered_set>
 #include <vector>
 
+namespace control_center {
+  class HomeEditor;
+}
+
 class Bar;
 class Box;
 class Button;
@@ -40,7 +44,10 @@ public:
   void initialize(const DesktopWidgetServices& services);
   void setExitRequestedCallback(std::function<void(bool)> callback);
 
+  enum class Mode { Desktop, Bars, ControlCenter };
+  void setMode(Mode mode);
   void open(const DesktopWidgetsConfig& snapshot);
+  const HomeLayoutEdits& homeEdits() const { return m_homeEdits; }
   const DesktopWidgetsConfig& snapshot() const noexcept { return m_snapshot; }
   const DesktopWidgetsConfig& original() const noexcept { return m_original; }
   void close();
@@ -117,6 +124,7 @@ private:
     float lastClickX = 0.0F;
     float lastClickY = 0.0F;
     std::unique_ptr<Node> sceneRoot;
+    std::unique_ptr<control_center::HomeEditor> home;
     bool sceneRebuildRequested = true;
     Box* wallpaperFill = nullptr;
     WallpaperNode* wallpaper = nullptr;
@@ -167,7 +175,6 @@ private:
     void selectLasso(DesktopWidgetsEditor& editor, OverlaySurface& target) const;
   };
 
-  void setEditingBars(bool bars);
   void syncEditing(bool open);
   void syncSurfaces();
   void createSurface(const WaylandOutput& output);
@@ -232,7 +239,9 @@ private:
   RenderContext* m_renderContext = nullptr;
   Wallpaper* m_wallpaper = nullptr;
   Bar* m_bar = nullptr;
-  bool m_editingBars = false;
+  ControlCenterPanel* m_controlCenter = nullptr;
+  Mode m_mode = Mode::Desktop;
+  HomeLayoutEdits m_homeEdits;
   std::function<void(bool)> m_setDesktopEditing;
   Signal<>::ScopedConnection m_wallpaperConnection;
   std::unique_ptr<DesktopWidgetFactory> m_factory;

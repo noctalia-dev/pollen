@@ -90,10 +90,10 @@ void Application::initUi() {
   initUiRenderSurfacesAndSettings();
   initLockScreenAndSession();
   initInputDispatch();
-  initPanelManagerAndPanels();
+  auto& controlCenter = initPanelManagerAndPanels();
   initNotificationAndOsd();
   initBarAndLayout();
-  initWidgetControllersAndCallbacks();
+  initWidgetControllersAndCallbacks(controlCenter);
   // Wiring is complete and outputs are enumerated; build every per-output layer
   // surface once in canonical order. initialize() above only wired dependencies.
   reconcileOutputSurfaces();
@@ -304,7 +304,7 @@ void Application::initInputDispatch() {
   });
 }
 
-void Application::initPanelManagerAndPanels() {
+ControlCenterPanel& Application::initPanelManagerAndPanels() {
   // Panel manager must be before bar so widgets can access PanelManager::instance()
   m_panelManager.initialize(m_desktopState, m_wayland, &m_configService, &m_renderContext);
   if (m_accountsService) {
@@ -455,6 +455,7 @@ void Application::initPanelManagerAndPanels() {
   m_panelManager.registerPanel(
       "workspace-layout", std::make_unique<WorkspaceLayoutPanel>(m_desktopState, m_wayland, m_configService)
   );
+  return *controlCenterPanelPtr;
 }
 
 void Application::initNotificationAndOsd() {
@@ -702,7 +703,7 @@ void Application::initBarAndLayout() {
   GlyphPickerDialog::setPresenter(&m_glyphPickerDialogPopup);
 }
 
-void Application::initWidgetControllersAndCallbacks() {
+void Application::initWidgetControllersAndCallbacks(ControlCenterPanel& controlCenter) {
   auto shouldRefreshControlCenter = [this] {
     return m_panelManager.isOpenPanel(pollen::desktop::ipc::control_center::panel);
   };
@@ -727,6 +728,7 @@ void Application::initWidgetControllersAndCallbacks() {
   const DesktopWidgetServices desktopWidgetServices{
       .wayland = m_wayland,
       .bar = m_bar,
+      .controlCenter = controlCenter,
       .config = &m_configService,
       .renderContext = &m_renderContext,
       .runtime = desktopWidgetRuntime,

@@ -232,27 +232,55 @@ output = ""
     const Lane moved{"workspaces", "launcher"};
     TEST_CHECK(config.setOverride({"bar", "default", "start"}, Lane{"launcher", "workspaces"}));
     const auto original = config.config().desktopWidgets;
+    const auto home = config.config().controlCenter;
+    HomeLayoutEdits edits{home, home};
+    edits.draft.homeLeft.clear();
+    edits.draft.homeRight = {"spacer", "test/missing:card", "spacer", "clock"};
     auto draft = original;
     draft.widgets()[1].offsetX += 42;
     TEST_CHECK(pollen::desktop::bar::moveWidget(config, config.config().bars.front(), {{0, 0}, {0, 2}}));
     if (failFirst) {
       const auto blocker = overrides.string() + ".tmp";
       std::filesystem::create_directory(blocker);
-      TEST_CHECK(!config.setDesktopWidgetsState(original, draft));
+      TEST_CHECK(!config.setDesktopWidgetsState(original, draft, &edits));
       ConfigService failed;
       TEST_CHECK(failed.config().bars.front().startWidgets == Lane{"launcher", "workspaces"});
       TEST_CHECK(config.barPreview().bars.front().startWidgets == moved);
       TEST_CHECK(failed.config().desktopWidgets == original);
+      TEST_CHECK(failed.config().controlCenter == home);
       std::filesystem::remove(blocker);
     }
-    TEST_CHECK(config.setDesktopWidgetsState(original, draft));
+    TEST_CHECK(config.setDesktopWidgetsState(original, draft, &edits));
     ConfigService reopened;
     TEST_CHECK(reopened.config().bars.front().startWidgets == moved);
     TEST_CHECK(reopened.config().desktopWidgets == draft);
-    TEST_CHECK(reopened.setDesktopWidgetsState(draft, original));
+    TEST_CHECK(reopened.config().controlCenter == edits.draft);
+    std::swap(edits.original, edits.draft);
+    TEST_CHECK(reopened.setDesktopWidgetsState(draft, original, &edits));
+    TEST_CHECK(!reopened.hasOverride({"control_center"}));
     TEST_CHECK(reopened.clearOverride({"bar", "default", "start"}));
   }
   void checkSave(const std::filesystem::path& file, const std::filesystem::path& overrides) {
+    {
+      ConfigService session;
+      const auto& original = session.config().desktopWidgets;
+      auto draft = original;
+      draft.widgets().front().offsetX += 20;
+      const auto& home = session.config().controlCenter;
+      HomeLayoutEdits edits{home, home};
+      edits.draft.homeRight.clear();
+      const auto bytes = readFile(overrides);
+      const auto external = bytes + "\n[control_center]\nhome_left = []\n";
+      writeFile(overrides, external);
+      TEST_CHECK(!session.setDesktopWidgetsState(original, draft, &edits));
+      TEST_CHECK(readFile(overrides) == external);
+      writeFile(overrides, bytes + "\n[control_center]\nshow_tile_labels = false\n");
+      TEST_CHECK(session.setDesktopWidgetsState(original, original, &edits));
+      TEST_CHECK(session.config().controlCenter.homeRight.empty());
+      TEST_CHECK(!session.config().controlCenter.showTileLabels);
+      TEST_CHECK(!session.hasOverride({"control_center", "home_left"}));
+      writeFile(overrides, bytes);
+    }
     checkCombinedSave(overrides, false);
     checkCombinedSave(overrides, true);
     ConfigService config;
