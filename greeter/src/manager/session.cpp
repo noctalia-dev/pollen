@@ -1,9 +1,13 @@
 #include "manager/session.h"
 
+#include "manager/authorization.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <pwd.h>
+#include <sys/socket.h>
 #include <unistd.h>
+#include <utility>
 
 namespace greeter::manager {
   const char* unavailablePolicy(const char* directory, uid_t owner) {
@@ -16,6 +20,18 @@ namespace greeter::manager {
   }
 
   namespace {
+    const char* loginPolicy(Method method) {
+      switch (method) {
+      case Method::Interactive:
+        return kLogin;
+      case Method::Fingerprint:
+        return pam::kLoginFingerprint;
+      case Method::Face:
+        return pam::kLoginFace;
+      }
+      std::unreachable();
+    }
+
     bool wellFormed(std::string_view name) {
       return !name.empty()
           && name.size() <= 256
@@ -45,6 +61,15 @@ namespace greeter::manager {
     return Identity{entry->pw_name, entry->pw_uid, entry->pw_gid, entry->pw_dir, entry->pw_shell};
   }
 
+  PamSession::PamSession(Method method, int fd, int control) : m_greeter(false), m_channel{fd, method} {
+    if (method == Method::Interactive && control >= 0) {
+      m_channel.requestFace = [control] {
+        const auto request = Control::StartFace;
+        return ::send(control, &request, sizeof(request), MSG_NOSIGNAL) == sizeof(request);
+      };
+    }
+  }
+
   bool PamSession::check(int status) {
     m_status = m_channel.failed ? PAM_CONV_ERR : status;
     return m_status == PAM_SUCCESS;
@@ -56,9 +81,8 @@ namespace greeter::manager {
   }
 
   bool PamSession::authorize(const Identity& user, const std::string& tty, const char* policyDir) {
-    const bool greeter = m_role == Role::Greeter;
-    const auto* service = greeter ? kGreeter : m_role == Role::Fingerprint ? pam::kLoginFingerprint : kLogin;
-    if (m_handle || (!greeter && m_channel.fd < 0) || !pam::installed(service, policyDir, ::getuid())) {
+    const auto* service = m_greeter ? kGreeter : loginPolicy(m_channel.method);
+    if (m_handle || (!m_greeter && m_channel.fd < 0) || !pam::installed(service, policyDir, ::getuid())) {
       return false;
     }
     m_name = user.name;
@@ -69,12 +93,16 @@ namespace greeter::manager {
     }
     m_handle = handle;
     if (!check(::pam_set_item(handle, PAM_TTY, tty.c_str()))
-        || (!greeter && !check(::pam_authenticate(handle, PAM_DISALLOW_NULL_AUTHTOK)))
+        || (!m_greeter && !check(::pam_authenticate(handle, PAM_DISALLOW_NULL_AUTHTOK)))
         || !matches()) {
       return false;
     }
     int status = ::pam_acct_mgmt(handle, 0);
-    if (m_role == Role::User && status == PAM_NEW_AUTHTOK_REQD && !m_channel.failed && matches()) {
+    if (!m_greeter
+        && m_channel.method == Method::Interactive
+        && status == PAM_NEW_AUTHTOK_REQD
+        && !m_channel.failed
+        && matches()) {
       status = ::pam_chauthtok(handle, PAM_CHANGE_EXPIRED_AUTHTOK);
     }
     if (!check(status) || !matches()) {
@@ -85,10 +113,9 @@ namespace greeter::manager {
   }
 
   bool PamSession::open(const Session& session, int vt) {
-    const bool greeter = m_role == Role::Greeter;
     m_channel.fd = -1; // No more interactive prompts once the login UI has gone.
     if (m_phase != Phase::Authorized
-        || !check(::pam_putenv(m_handle, greeter ? "XDG_SESSION_CLASS=greeter" : "XDG_SESSION_CLASS=user"))
+        || !check(::pam_putenv(m_handle, m_greeter ? "XDG_SESSION_CLASS=greeter" : "XDG_SESSION_CLASS=user"))
         || !check(::pam_putenv(m_handle, "XDG_SEAT=seat0"))
         || !check(::pam_putenv(m_handle, ("XDG_VTNR=" + std::to_string(vt)).c_str()))) {
       return false;

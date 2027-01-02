@@ -5,8 +5,11 @@
 #include <unistd.h>
 
 namespace greeter::pam {
+  enum class Method { Interactive, Fingerprint, Face };
+
   inline constexpr auto kPolicyDir = "/etc/pam.d";
   inline constexpr auto kLoginFingerprint = "pollen-login-fingerprint";
+  inline constexpr auto kLoginFace = "pollen-login-face";
   inline constexpr auto kUnlockFingerprint = "pollen-unlock-fingerprint";
   inline constexpr auto kUnlockFace = "pollen-unlock-face";
 

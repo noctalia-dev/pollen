@@ -168,6 +168,7 @@ Administrators can enable each of these PAM services independently when the scan
 | Service under `/etc/pam.d/` | When it runs |
 | --- | --- |
 | `pollen-login-fingerprint` | On account selection in `pollen-login`. For **Other user**, enter the username first. |
+| `pollen-login-face` | Once per sign-in attempt, on account selection or the first keyboard or pointer interaction with a preselected account. For **Other user**, enter the username first. |
 | `pollen-unlock-fingerprint` | On the lock screen for the signed-in user. |
 | `pollen-unlock-face` | Once per unlock attempt, after display wake, resume or the first interaction with the lock screen. |
 
@@ -175,7 +176,22 @@ Use the distribution’s biometric module and account checks. The login service 
 
 Each service is a complete alternative to the interactive policy. The first successful transaction that passes account checks can proceed. Scan services cannot ask for typed answers. Keep mandatory combinations such as fingerprint followed by password in the interactive policy alone.
 
-To keep the camera off when the screen first locks, configure the face module only in `pollen-unlock-face`. Check the interactive unlock policy and its includes for modules that start the camera immediately. Face unlock is independent of the policies for sign-in and Polkit.
+Keep the camera module out of interactive policies and their includes so it starts only on request. Enable sign-in and unlock separately. For NixOS, see the [Gaze and Howdy examples](../docs/install-nixos.md#sign-in-or-unlock-with-your-face).
+
+For [Gaze](https://gaze.gundulabs.com/main/guide/pam.html#root-services-must-be-known-to-be-local), use `auth [success=done default=die] pam_gaze.so local` in `pollen-login-face`. The login worker runs as root. Never put `local` in a shared stack. Omit it for `pollen-unlock-face`. Leave simultaneous password prompting off.
+
+For [Howdy](https://github.com/boltgolt/howdy) 3, set `workaround = off` under `[core]` in Howdy’s configuration. Pollen runs the password prompt. This example for local accounts uses `pam_localuser.so` to handle credential setup because Howdy returns `PAM_IGNORE` for that step. Keep the final denial so a failed or skipped scan cannot sign in.
+
+```text
+# /etc/pam.d/pollen-login-face
+auth       requisite    pam_localuser.so
+auth       sufficient   pam_howdy.so
+auth       required     pam_deny.so
+account    include      pollen-login
+session    include      pollen-login
+```
+
+Use the same account and session includes for Gaze sign-in. For unlock, only the account check is needed after authentication. Use Howdy for unlock only if the unprivileged helper can run it without exposing private face models.
 
 ## Customize the login screen
 

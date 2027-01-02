@@ -93,14 +93,21 @@ namespace greeter::manager {
         }
       }
 
-      void terminate(int timeout = 2000) {
+      void terminate(int timeout = 2000, bool scan = false) {
         release();
         if (m_control >= 0) {
           ::close(std::exchange(m_control, -1));
         }
         if (m_child > 0) {
           ::kill(m_child, SIGTERM);
+          if (scan) {
+            // The unreaped scan worker owns this group, including any camera subprocess.
+            ::kill(-m_child, SIGTERM);
+          }
           if (!wait(timeout) && m_child > 0) {
+            if (scan) {
+              ::kill(-m_child, SIGKILL);
+            }
             ::kill(m_child, SIGKILL);
             reap();
           }
@@ -322,18 +329,33 @@ namespace greeter::manager {
       if (!primary) {
         return Attempt::Failed;
       }
-      auto scan = pam::installed(pam::kLoginFingerprint) ? start(Method::Fingerprint) : nullptr;
-      const auto selected =
-          awaitAuthentication(primary->control(), scan ? scan->control() : -1, client, watch, screen.pidFd());
+      auto fingerprint = pam::installed(pam::kLoginFingerprint) ? start(Method::Fingerprint) : nullptr;
+      std::unique_ptr<Worker> face;
+      const auto selected = awaitAuthentication(
+          primary->control(), fingerprint ? fingerprint->control() : -1, client, watch, screen.pidFd(), [&] {
+            if (pam::installed(pam::kLoginFace)
+                && clock.awake()
+                && !stopping
+                && unchanged(watch)
+                && activeTerminal() == kVT) {
+              face = start(Method::Face);
+            }
+            return face ? face->control() : -1;
+          }
+      );
       if (selected == Method::Interactive) {
         candidate->worker.swap(primary);
       } else if (selected == Method::Fingerprint) {
-        candidate->worker.swap(scan);
+        candidate->worker.swap(fingerprint);
+      } else if (selected == Method::Face) {
+        candidate->worker.swap(face);
       }
       // Close the grant channel first so a finished worker can end PAM normally.
       // A scan takes no typed guesses, and a reader may block for a long time.
-      if (scan) {
-        scan->terminate(50);
+      for (auto* scan : {fingerprint.get(), face.get()}) {
+        if (scan) {
+          scan->terminate(50, true);
+        }
       }
       if (primary) {
         if (selected) {

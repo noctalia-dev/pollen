@@ -39,8 +39,9 @@ namespace greeter {
       bool start(const char* option = nullptr);
       bool running() const { return m_socket >= 0; }
       bool login(std::string_view username, std::string_view session);
+      bool requestFace();
       bool starting() const { return m_state == State::Starting && m_socket >= 0; }
-      bool unlockQuestion() const { return m_child > 0 && m_state == State::Question; }
+      bool question() const { return m_state == State::Question; }
       void activity();
       bool answer(std::string_view value);
       void cancel();
@@ -62,10 +63,12 @@ namespace greeter {
 
       Conversation m_conversation;
       std::string m_session;
+      bool m_facePending = false;
       State m_state = State::Messages;
       pid_t m_child = -1;
       int m_socket = -1;
       int m_pidFd = -1;
+      bool m_scan = false;
       std::int64_t m_deadline = 0;
       // An answer went to the helper and PAM has not returned a verdict yet.
       bool m_verifying = false;
@@ -76,7 +79,8 @@ namespace greeter {
     Channel m_primary;
     Channel m_fingerprint;
     Channel m_face;
-    bool m_faceArmed = false;
+    enum class Face { Idle, Unlock, Login };
+    Face m_faceAttempt = Face::Idle;
     pam::AttemptClock m_clock;
     int m_terminal = -1;
     void closeTerminal();

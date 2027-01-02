@@ -96,7 +96,7 @@ namespace greeter {
       LoginPointer& pointer
   )
       : m_wayland(wayland), m_detachedRenderer(render, 1), m_mode(mode),
-        m_faceEnabled(mode == Mode::Lock && pam::installed(pam::kUnlockFace)),
+        m_faceEnabled(pam::installed(mode == Mode::Lock ? pam::kUnlockFace : pam::kLoginFace)),
         m_auth(std::bind_front(&Prompt::message, this)), m_preferences(preferences) {
     KeybindMatcher::setMatcher(KeybindAction::Validate, [](auto key, auto mods) {
       return !mods && KeySymbol::isEnterOrSpace(key);
@@ -207,7 +207,7 @@ namespace greeter {
     return m_mode == Mode::Login
         && m_account < m_accounts.size()
         && !m_sessions.empty()
-        && (m_stage == Stage::Ready || m_stage == Stage::Failed);
+        && (m_stage == Stage::Ready || m_stage == Stage::Opening || m_stage == Stage::Failed);
   }
 
   bool Prompt::expirePassword() {
@@ -232,14 +232,22 @@ namespace greeter {
 
   void Prompt::updateActive(bool active) {
     if (!active) {
-      if (m_stage == Stage::Waiting || m_stage == Stage::SubmittingPassword || m_stage == Stage::Question) {
+      if (m_stage == Stage::Opening
+          || m_stage == Stage::Waiting
+          || m_stage == Stage::SubmittingPassword
+          || m_stage == Stage::Question) {
         cancel();
         if (m_mode == Mode::Lock) {
           m_autoStart = AutoStart::OnWake;
+        } else if (m_faceEnabled && enteringPassword()) {
+          m_autoStart = AutoStart::OnInput;
         }
       } else if (enteringPassword() && !m_live.answer->value().empty()) {
         m_live.answer->setValue({});
-      } else if (m_autoStart == AutoStart::OnInput || (m_faceEnabled && m_autoStart == AutoStart::None)) {
+      } else if (
+          m_mode == Mode::Lock
+          && (m_autoStart == AutoStart::OnInput || (m_faceEnabled && m_autoStart == AutoStart::None))
+      ) {
         m_autoStart = AutoStart::OnWake;
       }
       return;
@@ -248,10 +256,16 @@ namespace greeter {
     if (m_autoStart != AutoStart::OnFocus && m_autoStart != AutoStart::OnWake) {
       return;
     }
-    if (m_mode == Mode::Lock || (m_account < m_accounts.size() && pam::installed(pam::kLoginFingerprint))) {
+    if (m_mode == Mode::Lock) {
+      submit();
+    } else if (m_account == m_accounts.size() || m_sessions.empty()) {
+      m_autoStart = AutoStart::None;
+    } else if (pam::installed(pam::kLoginFingerprint) || (m_faceEnabled && m_autoStart == AutoStart::OnWake)) {
       submit();
     } else {
-      m_autoStart = AutoStart::None;
+      // The greeter can sit at boot indefinitely. Start the PAM timeout only
+      // when the user returns unless the fingerprint reader needs it now.
+      m_autoStart = m_faceEnabled ? AutoStart::OnInput : AutoStart::None;
     }
   }
 
@@ -510,7 +524,9 @@ namespace greeter {
       m_session = index;
     }
     m_picker = Picker::None;
-    m_autoStart = AutoStart::OnFocus;
+    // Choosing an account or session is deliberate input. Initial focus after
+    // logout must never turn on the camera by itself.
+    m_autoStart = AutoStart::OnWake;
     refresh();
   }
 
@@ -615,7 +631,7 @@ namespace greeter {
     view.answer->setPlaceholder(passwordPrompt ? password : "");
     view.answer->setVisible(initial || question);
     view.answer->setEnabled(initial || question);
-    view.cancel->setVisible(waiting || question);
+    view.cancel->setVisible(waiting || question || m_stage == Stage::Opening);
     view.submit->setEnabled(!waiting && !starting && !unavailable);
     view.submit->setText(
         i18n::tr(
@@ -634,6 +650,9 @@ namespace greeter {
     if (m_stage != Stage::Starting && m_auth.starting()) {
       m_live.answer->setValue({});
       m_live.scan->setVisible(false);
+      if (m_live.face) {
+        m_live.face->setVisible(false);
+      }
       m_stage = Stage::Starting;
       refresh();
     }
@@ -654,6 +673,9 @@ namespace greeter {
     case Message::FaceError: {
       // A scan retry must not steal focus or reset a partially typed password.
       auto* line = kind == Message::FaceInfo || kind == Message::FaceError ? m_live.face : m_live.scan;
+      if (!line) {
+        return;
+      }
       const bool error = kind == Message::ScanError || kind == Message::FaceError;
       text = displayText(text);
       line->setColor(colorSpecFromRole(error ? ColorRole::Error : ColorRole::OnSurface));
@@ -664,16 +686,20 @@ namespace greeter {
     }
     case Message::Secret:
     case Message::Visible:
-      if (m_stage == Stage::SubmittingPassword
+      if ((m_stage == Stage::Opening || m_stage == Stage::SubmittingPassword)
           && !m_password.expired()
           && LoginPassword::matches(kind, text, i18n::tr("greeter.password"))) {
-        m_stage = Stage::Waiting;
-        if (!sendAnswer()) {
-          message(Message::Failed, {});
+        if (m_stage == Stage::SubmittingPassword) {
+          m_stage = Stage::Waiting;
+          if (!sendAnswer()) {
+            message(Message::Failed, {});
+          }
+          return;
         }
-        return;
+        // Keep the keystroke that woke the camera, but never submit it automatically.
+      } else {
+        m_live.answer->setValue({});
       }
-      m_live.answer->setValue({});
       m_live.answer->setPasswordMode(kind == Message::Secret);
       text = displayText(text);
       m_live.question->setText(
@@ -698,10 +724,13 @@ namespace greeter {
       return;
     }
     case Message::Expired:
-      // Avoid starting new helpers every minute while the user is away.
-      cancel();
-      m_autoStart = AutoStart::OnInput;
-      return;
+      if (m_mode == Mode::Lock || (m_faceEnabled && m_account < m_accounts.size())) {
+        // Avoid starting new helpers every minute while the user is away.
+        cancel();
+        m_autoStart = AutoStart::OnInput;
+        return;
+      }
+      [[fallthrough]];
     case Message::Failed:
       m_live.scan->setVisible(false);
       if (m_live.face) {
@@ -736,10 +765,28 @@ namespace greeter {
     if (!m_live.submit->enabled() || m_picker != Picker::None || complete() || expirePassword()) {
       return;
     }
+    // Enter may have just woken the camera while a fingerprint reader was
+    // already active. Do not send an empty password and end the attempt.
+    if (answer
+        && m_mode == Mode::Login
+        && m_live.face
+        && m_live.face->visible()
+        && m_live.answer->value().empty()
+        && !m_live.question->visible()) {
+      return;
+    }
     m_autoStart = AutoStart::None;
     ++m_revision;
     status({});
     const bool password = enteringPassword() && !m_live.answer->value().empty();
+    if (m_stage == Stage::Opening) {
+      if (password) {
+        m_stage = Stage::SubmittingPassword;
+        refresh();
+      }
+      return;
+    }
+    const bool opening = enteringPassword() && !password && m_faceEnabled;
     bool accepted;
     if (answer) {
       accepted = sendAnswer();
@@ -758,8 +805,8 @@ namespace greeter {
       message(Message::Failed, {});
       return;
     }
-    m_stage = password ? Stage::SubmittingPassword : Stage::Waiting;
-    if (!fresh && !answer && m_mode == Mode::Lock) {
+    m_stage = password ? Stage::SubmittingPassword : opening ? Stage::Opening : Stage::Waiting;
+    if (!fresh && !answer && !password) {
       startFace();
     }
     refresh();
@@ -837,10 +884,15 @@ namespace greeter {
   }
 
   bool Prompt::wake() {
+    if (m_mode == Mode::Login && m_faceEnabled && m_autoStart != AutoStart::None && enteringPassword()) {
+      // Input and initial focus can arrive in the same Wayland dispatch.
+      m_autoStart = AutoStart::OnInput;
+    }
     if (m_autoStart == AutoStart::OnInput) {
-      // Consume the wake event before it can answer the new question.
+      // Login keeps the editable password field while PAM opens. An unlock
+      // must consume the event before it can answer a new question.
       submit();
-      return true;
+      return m_mode == Mode::Lock;
     }
     startFace();
     return false;
@@ -864,7 +916,9 @@ namespace greeter {
     case PointerEvent::Type::Button:
       if (e.pressed) {
         const bool cancelling = m_live.cancel->visible() && m_live.cancel->containsScenePoint(x, y);
-        if (!cancelling && wake()) {
+        const bool picking = (m_live.accountButton && m_live.accountButton->containsScenePoint(x, y))
+            || (m_live.sessionButton && m_live.sessionButton->containsScenePoint(x, y));
+        if (!cancelling && !picking && wake()) {
           return;
         }
         m_auth.activity();

@@ -36,11 +36,15 @@ If your administrator allows either a password or a fingerprint, you can scan yo
 
 Some computers require both methods. Follow each prompt in order. If you sign in with a fingerprint alone, your keyring may still ask for its password.
 
-### Unlock with your face
+### Sign in or unlock with your face
 
-If your administrator has enabled face unlock, Pollen waits until the display wakes, the computer resumes or you use the keyboard or pointer on the lock screen. Look at the camera to unlock without pressing **Enter**.
+If your administrator has enabled face sign-in, choose your account in Pollen Login and look at the camera. If your account is already selected, move the pointer or press a key to start the camera. For **Other user**, enter your username first.
 
-You can keep typing your password or use a fingerprint while the camera scans. If the scan fails, your typing stays in place. To scan again, press **Esc** and choose **Unlock**. Face unlock only applies to a session you’ve already signed in to.
+Face unlock is a separate setting. On the lock screen, the camera starts when the display wakes, the computer resumes or you use the keyboard or pointer.
+
+You can keep typing your password or use a fingerprint while the camera scans. A face match can still sign you in while you type. A failed scan leaves your typing in place.
+
+To skip the camera for a selected account in Pollen Login, press **Esc** before typing your password. To scan again, press **Esc** and choose your account or **Unlock**. If you sign in with your face, your keyring may still ask for its password.
 
 ### First sign-in
 

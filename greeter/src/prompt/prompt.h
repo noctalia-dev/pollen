@@ -57,7 +57,7 @@ namespace greeter {
     void indicators();
 
   private:
-    enum class Stage { Ready, SubmittingPassword, Waiting, Question, Failed, Starting, Done };
+    enum class Stage { Ready, Opening, SubmittingPassword, Waiting, Question, Failed, Starting, Done };
     enum class AutoStart { OnFocus, OnWake, OnInput, None };
     enum class Picker { None, Account, Session };
 

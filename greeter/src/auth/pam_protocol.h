@@ -33,7 +33,11 @@ namespace greeter::pam {
     ScanInfo,
     ScanError,
     ScanStopped,
-    ScanReady
+    ScanReady,
+    StartFace,
+    FaceInfo,
+    FaceError,
+    FaceStopped
   };
 
   // One native-order packet per message on the private SOCK_SEQPACKET pair.
@@ -113,7 +117,7 @@ namespace greeter::pam {
           || m_header.version != kVersion
           || m_header.length != m_used
           || kind() < Kind::Secret
-          || kind() > Kind::ScanReady
+          || kind() > Kind::FaceStopped
           || text().contains('\0')) {
         return Read::Invalid;
       }

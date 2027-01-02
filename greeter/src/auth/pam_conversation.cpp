@@ -4,6 +4,7 @@
 
 #include <cstdlib>
 #include <unistd.h>
+#include <utility>
 
 namespace greeter::pam {
   int SessionConversation::exchange(const pam_message& message, pam_response& reply) {
@@ -27,12 +28,13 @@ namespace greeter::pam {
     if (fd < 0) {
       return kind == Kind::Info || kind == Kind::Error ? PAM_SUCCESS : PAM_CONV_ERR;
     }
-    if (mode == Mode::Scan) {
+    if (method != Method::Interactive) {
       // Only the foreground conversation may consume answers, even for a misconfigured scan service.
       if (kind != Kind::Info && kind != Kind::Error) {
         return PAM_CONV_ERR;
       }
-      const auto status = kind == Kind::Info ? Kind::ScanInfo : Kind::ScanError;
+      const auto status = method == Method::Face ? (kind == Kind::Info ? Kind::FaceInfo : Kind::FaceError)
+                                                 : (kind == Kind::Info ? Kind::ScanInfo : Kind::ScanError);
       return sendFrame(fd, status, message.msg ? message.msg : "") ? PAM_SUCCESS : PAM_CONV_ERR;
     }
     // The limit pauses only while the user is asked for input. Status messages do not.
@@ -46,7 +48,18 @@ namespace greeter::pam {
       return PAM_SUCCESS;
     }
     Frame answer;
-    if (answer.receive(fd) != Read::Packet || answer.kind() != Kind::Answer) {
+    if (answer.receive(fd) != Read::Packet) {
+      return PAM_CONV_ERR;
+    }
+    // The interactive worker is the only reader until a scan wins. A wake request
+    // must leave the current password question outstanding (greeter-manager).
+    if (answer.kind() == Kind::StartFace && answer.text().empty() && requestFace) {
+      auto request = std::exchange(requestFace, {});
+      if (!request() || answer.receive(fd) != Read::Packet) {
+        return PAM_CONV_ERR;
+      }
+    }
+    if (answer.kind() != Kind::Answer) {
       return PAM_CONV_ERR;
     }
     if (verifyLimit) {

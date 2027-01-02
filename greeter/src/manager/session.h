@@ -28,13 +28,10 @@ namespace greeter::manager {
   // The worker retains the same PAM transaction from the first prompt until logout.
   class PamSession {
   public:
-    enum class Role { Greeter, User, Fingerprint };
-    PamSession(Role role, int fd)
-        : m_role(role), m_channel{
-                            fd,
-                            role == Role::Fingerprint ? pam::SessionConversation::Mode::Scan
-                                                      : pam::SessionConversation::Mode::Interactive
-                        } {}
+    // Only the dedicated greeter account starts without an authentication conversation.
+    struct Greeter {};
+    explicit PamSession(Greeter) : m_greeter(true), m_channel{-1} {}
+    PamSession(pam::Method method, int fd, int control = -1);
     PamSession(const PamSession&) = delete;
     PamSession& operator=(const PamSession&) = delete;
     ~PamSession();
@@ -46,7 +43,7 @@ namespace greeter::manager {
   private:
     bool check(int status);
     bool matches() const;
-    const Role m_role;
+    const bool m_greeter;
     pam::SessionConversation m_channel;
     pam_handle_t* m_handle = nullptr;
     std::string m_name;

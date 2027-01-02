@@ -129,7 +129,7 @@ if build_tests
     executable('greeter-auth-test', 'tests/auth.cpp', 'src/auth/pam_client.cpp',
       include_directories: _greeter_test_inc + [include_directories('../toolkit')],
       cpp_args: pollen_cpp_args + ['-DPOLLEN_PAM_HELPER="greeter-auth-test-helper"'],
-      link_args: ['-Wl,--wrap=clock_gettime'],
+      link_args: ['-Wl,--wrap=clock_gettime,--wrap=getsockopt'],
       build_by_default: false,
     ),
     args: [_greeter_auth_module.full_path()],

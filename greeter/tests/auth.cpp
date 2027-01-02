@@ -161,6 +161,86 @@ namespace {
     TEST_CHECK(::unsetenv(pam::kLoginSocket) == 0);
   }
 
+  void faceLogin() {
+    using pam::Kind;
+    Fixture f;
+    const auto path = fs::current_path() / "manager";
+    sockaddr_un address{.sun_family = AF_UNIX};
+    TEST_CHECK(path.string().size() < sizeof(address.sun_path));
+    std::memcpy(address.sun_path, path.c_str(), path.string().size() + 1);
+    const int server = ::socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
+    TEST_CHECK(server >= 0);
+    TEST_CHECK(::bind(server, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0);
+    TEST_CHECK(::listen(server, 1) == 0);
+    TEST_CHECK(::setenv(pam::kLoginSocket, path.c_str(), 1) == 0);
+    for (const bool selected : {false, true}) {
+      TEST_CHECK(f.client.login("user", "pollen"));
+      const int peer = ::accept4(server, nullptr, nullptr, SOCK_CLOEXEC);
+      TEST_CHECK(peer >= 0);
+      pam::Frame frame;
+      const auto expect = [&](Kind kind, std::string_view text) {
+        TEST_CHECK(frame.receive(peer) == pam::Read::Packet && frame.kind() == kind && frame.text() == text);
+      };
+      expect(Kind::Account, "user");
+      if (selected) {
+        // Account selection can precede the initial PAM question.
+        TEST_CHECK(f.client.startFace());
+      }
+      TEST_CHECK(pam::awaitingPeer(peer));
+      TEST_CHECK(pam::sendFrame(peer, Kind::Secret, "Password"));
+      f.expect(Message::Secret, "Password");
+      if (!selected) {
+        TEST_CHECK(pam::awaitingPeer(peer));
+        TEST_CHECK(f.client.startFace());
+      }
+      expect(Kind::StartFace, {});
+      TEST_CHECK(!f.client.startFace());
+      TEST_CHECK(pam::sendFrame(peer, Kind::FaceInfo, "Looking"));
+      TEST_CHECK(pam::sendFrame(peer, Kind::ScanInfo, "Fingerprint"));
+      f.expect(Message::FaceInfo, "Looking");
+      f.expect(Message::ScanInfo, "Fingerprint");
+      if (selected) {
+        TEST_CHECK(pam::sendFrame(peer, Kind::ScanReady, {}));
+        f.client.dispatch(f.ready(), 0);
+        TEST_CHECK(f.client.starting());
+        expect(Kind::Session, "pollen");
+        TEST_CHECK(pam::sendFrame(peer, Kind::Result, pam::kSuccess));
+        f.expect(Message::Success);
+      } else {
+        TEST_CHECK(pam::sendFrame(peer, Kind::FaceError, "No match"));
+        TEST_CHECK(pam::sendFrame(peer, Kind::FaceStopped, {}));
+        f.expect(Message::FaceError, "No match");
+        f.expect(Message::FaceInfo);
+        TEST_CHECK(!f.client.startFace());
+        TEST_CHECK(f.client.answer("first"));
+        expect(Kind::Answer, "first");
+        TEST_CHECK(pam::sendFrame(peer, Kind::ScanReady, {}));
+        const auto queued = f.ready();
+        f.client.cancel();
+        f.client.dispatch(queued, 0);
+      }
+      f.idle();
+      ::close(peer);
+    }
+    // Let a fingerprint attempt time out at boot without waking the camera.
+    TEST_CHECK(f.client.login("user", "pollen"));
+    const int peer = ::accept4(server, nullptr, nullptr, SOCK_CLOEXEC);
+    TEST_CHECK(peer >= 0);
+    pam::Frame account;
+    TEST_CHECK(account.receive(peer) == pam::Read::Packet && account.kind() == Kind::Account);
+    TEST_CHECK(pam::sendFrame(peer, Kind::Secret, "Password"));
+    f.expect(Message::Secret, "Password");
+    elapsed += 61;
+    TEST_CHECK(!f.client.startFace());
+    f.client.dispatch({}, 0);
+    f.expect(Message::Expired);
+    TEST_CHECK(account.receive(peer) == pam::Read::Closed);
+    f.idle();
+    ::close(peer);
+    ::close(server);
+    TEST_CHECK(::unsetenv(pam::kLoginSocket) == 0);
+  }
+
   void cancellation() {
     Fixture f;
     f.start("permit");
@@ -467,6 +547,19 @@ namespace {
   }
 } // namespace
 
+// The disposable login server is in this test process. Other peers retain their real credentials.
+extern "C" int __real_getsockopt(int fd, int level, int name, void* value, socklen_t* size);
+extern "C" int __wrap_getsockopt(int fd, int level, int name, void* value, socklen_t* size) {
+  const int rc = __real_getsockopt(fd, level, name, value, size);
+  if (rc == 0 && level == SOL_SOCKET && name == SO_PEERCRED && *size == sizeof(ucred)) {
+    auto* peer = static_cast<ucred*>(value);
+    if (peer->pid == ::getpid()) {
+      peer->uid = 0;
+    }
+  }
+  return rc;
+}
+
 extern "C" int __real_clock_gettime(clockid_t clock, timespec* time);
 extern "C" int __wrap_clock_gettime(clockid_t clock, timespec* time) {
   const int rc = __real_clock_gettime(clock, time);
@@ -490,6 +583,7 @@ int main(int argc, char** argv) {
 
   loginPassword();
   loginSocket();
+  faceLogin();
   Fixture f;
   f.batch("second", Message::Success);
   f.batch("first", Message::Failed);

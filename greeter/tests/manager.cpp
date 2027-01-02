@@ -6,10 +6,12 @@
 #include <filesystem>
 #include <fstream>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 namespace {
   using namespace greeter;
+  using manager::Method;
   using manager::PamSession;
   namespace fs = std::filesystem;
   const manager::Identity user{.name = "test-account", .uid = 1000, .gid = 1000};
@@ -36,23 +38,23 @@ namespace {
 
   void checkSession(
       const char* mode, bool accepted, bool opened, std::string_view expected, int vt = 1,
-      PamSession::Role role = PamSession::Role::User
+      Method method = Method::Interactive
   ) {
     std::ofstream("events").close();
     int sockets[2];
     TEST_CHECK(::socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sockets) == 0);
     {
-      PamSession login(role, sockets[0]);
+      PamSession login(method, sockets[0]);
       TEST_CHECK(login.authorize(user, "tty" + std::to_string(vt), ".") == accepted);
       TEST_CHECK(login.open(session, vt) == opened);
       TEST_CHECK(!login.open(session, vt));
       if (accepted) {
         pam::Frame info;
         TEST_CHECK(info.receive(sockets[1]) == pam::Read::Packet);
-        TEST_CHECK(
-            info.kind() == (role == PamSession::Role::Fingerprint ? pam::Kind::ScanInfo : pam::Kind::Info)
-            && info.text() == mode
-        );
+        const auto kind = method == Method::Face ? pam::Kind::FaceInfo
+            : method == Method::Fingerprint      ? pam::Kind::ScanInfo
+                                                 : pam::Kind::Info;
+        TEST_CHECK(info.kind() == kind && info.text() == mode);
       }
     }
     ::close(sockets[0]);
@@ -84,9 +86,7 @@ namespace {
     fs::remove(manager::kGreeter);
   }
 
-  void fingerprintPolicy() {
-    constexpr auto role = PamSession::Role::Fingerprint;
-    const auto* service = pam::kLoginFingerprint;
+  void scanPolicy(Method role, const char* service) {
     // The existing "other" service in this fixture would allow a missing policy.
     checkSession("permit", false, false, "", 1, role);
     for (const auto* mode :
@@ -116,15 +116,31 @@ namespace {
   };
 
   void competingResults() {
-    using manager::Method;
-    Pair primary, scan, client, screen;
+    Pair primary, scan, face, client, screen;
+    int starts = 0;
     const auto select = [&] {
-      return manager::awaitAuthentication(primary.fd[0], scan.fd[0], client.fd[0], -1, screen.fd[0]);
+      return manager::awaitAuthentication(primary.fd[0], scan.fd[0], client.fd[0], -1, screen.fd[0], [&] {
+        ++starts;
+        return face.fd[0];
+      });
     };
     scan.complete();
     TEST_CHECK(select() == Method::Fingerprint);
     primary.complete();
     TEST_CHECK(select() == Method::Interactive);
+    TEST_CHECK(starts == 0);
+
+    primary.complete(manager::Control::StartFace);
+    face.complete();
+    TEST_CHECK(select() == Method::Face);
+    TEST_CHECK(starts == 1);
+
+    // Both readers can finish while the same password question is active.
+    primary.complete(manager::Control::StartFace);
+    primary.complete();
+    face.complete();
+    TEST_CHECK(select() == Method::Interactive);
+    TEST_CHECK(starts == 2);
 
     // Both results are queued before poll. Only the selected worker gets a grant.
     scan.complete();
@@ -136,11 +152,71 @@ namespace {
 
     Pair other;
     screen.complete();
-    TEST_CHECK(!manager::awaitAuthentication(primary.fd[0], scan.fd[0], other.fd[0], -1, screen.fd[0]));
+    TEST_CHECK(!manager::awaitAuthentication(primary.fd[0], scan.fd[0], other.fd[0], -1, screen.fd[0], {}));
 
     Pair malformed;
     malformed.complete(manager::Control::Launch);
-    TEST_CHECK(!manager::awaitAuthentication(malformed.fd[0], -1, other.fd[0], -1, -1));
+    TEST_CHECK(!manager::awaitAuthentication(malformed.fd[0], -1, other.fd[0], -1, -1, {}));
+  }
+
+  void failedScans() {
+    Pair primary, fingerprint, face, client;
+    primary.complete(manager::Control::StartFace);
+    // Both readers stop without a result. The foreground worker must remain usable.
+    TEST_CHECK(::shutdown(fingerprint.fd[1], SHUT_RDWR) == 0);
+    TEST_CHECK(::shutdown(face.fd[1], SHUT_RDWR) == 0);
+    const auto child = ::fork();
+    TEST_CHECK(child >= 0);
+    if (child == 0) {
+      pam::Frame status;
+      for (const auto kind : {pam::Kind::ScanStopped, pam::Kind::FaceStopped}) {
+        TEST_CHECK(status.receive(client.fd[1]) == pam::Read::Packet && status.kind() == kind && status.text().empty());
+      }
+      primary.complete();
+      ::_exit(0);
+    }
+    TEST_CHECK(
+        manager::awaitAuthentication(primary.fd[0], fingerprint.fd[0], client.fd[0], -1, -1, [&] { return face.fd[0]; })
+        == Method::Interactive
+    );
+    int status;
+    TEST_CHECK(::waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+  }
+
+  void passwordDuringScan() {
+    policy("batch");
+    Pair primary, face, client;
+    const auto child = ::fork();
+    TEST_CHECK(child >= 0);
+    if (child == 0) {
+      PamSession login(Method::Interactive, client.fd[0], primary.fd[1]);
+      TEST_CHECK(login.authorize(user, "tty1", "."));
+      primary.complete();
+      ::_exit(0);
+    }
+
+    pam::Frame frame;
+    const auto expect = [&](pam::Kind kind, std::string_view text) {
+      TEST_CHECK(frame.receive(client.fd[1]) == pam::Read::Packet && frame.kind() == kind && frame.text() == text);
+    };
+    expect(pam::Kind::Info, "batch");
+    expect(pam::Kind::Secret, "Password");
+    TEST_CHECK(pam::awaitingPeer(primary.fd[0]));
+    TEST_CHECK(pam::sendFrame(client.fd[1], pam::Kind::StartFace, {}));
+    const auto selected = manager::awaitAuthentication(primary.fd[0], -1, client.fd[0], -1, -1, [&] {
+      // The reader is still busy. The original password question and subsequent
+      // prompts belong to the same interactive transaction.
+      TEST_CHECK(pam::sendFrame(client.fd[1], pam::Kind::Answer, "first"));
+      expect(pam::Kind::Error, "Use a new code");
+      expect(pam::Kind::Visible, "Device");
+      TEST_CHECK(pam::sendFrame(client.fd[1], pam::Kind::Answer, "key"));
+      expect(pam::Kind::Secret, "Code");
+      TEST_CHECK(pam::sendFrame(client.fd[1], pam::Kind::Answer, "second"));
+      return face.fd[0];
+    });
+    TEST_CHECK(selected == Method::Interactive);
+    int status;
+    TEST_CHECK(::waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
   }
 } // namespace
 
@@ -169,14 +245,17 @@ int main(int argc, char** argv) {
   TEST_CHECK(::chmod(manager::kLogin, 0666) == 0);
   checkSession("permit", false, false, "");
   TEST_CHECK(::chmod(manager::kLogin, 0600) == 0);
-  PamSession unavailable(PamSession::Role::User, -1);
+  PamSession unavailable(Method::Interactive, -1);
   TEST_CHECK(!unavailable.authorize(user, "tty1", "."));
   for (const auto* mode : {"deny", "account-deny", "expired", "change", "identity", "invalid-conversation"}) {
     policy(mode);
     checkSession(mode, false, false, "");
   }
-  fingerprintPolicy();
+  scanPolicy(Method::Fingerprint, pam::kLoginFingerprint);
+  scanPolicy(Method::Face, pam::kLoginFace);
   competingResults();
+  failedScans();
+  passwordDuringScan();
   policy("permit", "fail");
   checkSession("permit", true, false, "+O-");
   policy("permit");
@@ -190,7 +269,7 @@ int main(int argc, char** argv) {
   TEST_CHECK(::socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sockets) == 0);
   ::close(sockets[1]);
   {
-    PamSession cancelled(PamSession::Role::User, sockets[0]);
+    PamSession cancelled(Method::Interactive, sockets[0]);
     TEST_CHECK(!cancelled.authorize(user, "tty1", "."));
     TEST_CHECK(!cancelled.open(session, 1));
   }

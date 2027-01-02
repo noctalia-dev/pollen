@@ -60,7 +60,7 @@ namespace greeter {
       // stdin belongs to Wayland. PAM modules must neither read it nor print to the greeter's logs.
       const bool started = ::sigemptyset(&empty) == 0
           && ::posix_spawnattr_setsigmask(&attr, &empty) == 0
-          && ::posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSIGMASK) == 0
+          && ::posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSIGMASK | (option ? POSIX_SPAWN_SETPGROUP : 0)) == 0
           && ::posix_spawn_file_actions_adddup2(&files, fd, pam::kSocket) == 0
           && ::posix_spawn_file_actions_adddup2(&files, authLock(), pam::kLock) == 0
           && ::posix_spawn_file_actions_addopen(&files, STDIN_FILENO, "/dev/null", O_RDWR, 0) == 0
@@ -101,13 +101,13 @@ namespace greeter {
     }
     // Each reader owns only its status line. A rejected or unavailable scan
     // leaves the other reader and the interactive conversation alone.
-    if (kind != Message::ScanInfo && kind != Message::ScanError) {
+    if (kind != Message::ScanInfo
+        && kind != Message::ScanError
+        && kind != Message::FaceInfo
+        && kind != Message::FaceError) {
       scan.cancel();
-      kind = Message::ScanInfo;
+      kind = &scan == &m_face ? Message::FaceInfo : Message::ScanInfo;
       text = {};
-    }
-    if (&scan == &m_face) {
-      kind = kind == Message::ScanError ? Message::FaceError : Message::FaceInfo;
     }
     m_conversation(kind, text);
   }
@@ -130,7 +130,7 @@ namespace greeter {
         return false;
       }
     }
-    m_faceArmed = true;
+    m_faceAttempt = Face::Unlock;
     if (fingerprint && !m_fingerprint.start(pam::kFingerprintOption)) {
       // The interactive helper remains available if the reader cannot start.
       m_conversation(Message::ScanInfo, {});
@@ -139,11 +139,12 @@ namespace greeter {
   }
 
   bool PamClient::startFace() {
-    // One scan per unlock attempt, even if the pointer keeps moving after rejection (greeter-auth).
-    return std::exchange(m_faceArmed, false)
-        && m_clock.awake()
-        && m_primary.pollTimeoutMs() > 0
-        && m_face.start(pam::kFaceOption);
+    // One scan per attempt, even if the pointer keeps moving after rejection (greeter-auth).
+    const auto attempt = std::exchange(m_faceAttempt, Face::Idle);
+    if (attempt == Face::Idle || !m_clock.awake() || m_primary.pollTimeoutMs() <= 0) {
+      return false;
+    }
+    return attempt == Face::Login ? m_primary.requestFace() : m_face.start(pam::kFaceOption);
   }
 
   const char* PamClient::loginSocket() {
@@ -153,13 +154,17 @@ namespace greeter {
 
   bool PamClient::login(std::string_view username, std::string_view session) {
     m_clock = {};
-    return m_primary.login(username, session);
+    if (!m_primary.login(username, session)) {
+      return false;
+    }
+    m_faceAttempt = Face::Login;
+    return true;
   }
 
   void PamClient::activity() { m_primary.activity(); }
 
   bool PamClient::answer(std::string_view value) {
-    m_faceArmed = false;
+    m_faceAttempt = Face::Idle;
     if (m_clock.awake() && m_primary.answer(value)) {
       return true;
     }
@@ -174,7 +179,7 @@ namespace greeter {
   }
 
   void PamClient::cancel() {
-    m_faceArmed = false;
+    m_faceAttempt = Face::Idle;
     closeTerminal();
     m_primary.cancel();
     m_fingerprint.cancel();
@@ -206,7 +211,7 @@ namespace greeter {
     m_primary.reapRetired();
     const bool switched = m_terminal >= 0 && startIdx < fds.size() && fds[startIdx].revents != 0;
     if (m_primary.pollTimeoutMs() >= 0 && (switched || !m_clock.awake())) {
-      const auto result = m_primary.unlockQuestion() ? Message::Expired : Message::Failed;
+      const auto result = m_primary.question() ? Message::Expired : Message::Failed;
       cancel();
       return m_conversation(result, {});
     }
@@ -251,6 +256,7 @@ namespace greeter {
       return false;
     }
     m_socket = sockets[0];
+    m_scan = option != nullptr;
     const int enabled = 1;
     if (::setsockopt(m_socket, SOL_SOCKET, SO_PASSCRED, &enabled, sizeof(enabled)) == 0) {
       m_child = launchHelper(sockets[1], option);
@@ -293,7 +299,18 @@ namespace greeter {
     return true;
   }
 
+  bool PamClient::Channel::requestFace() {
+    if (m_session.empty() || m_state == State::Starting) {
+      return false;
+    }
+    // Only send while PAM awaits an answer. The manager checks for unsolicited
+    // packets between prompts, including immediately after account selection.
+    m_facePending = m_state != State::Question;
+    return m_facePending || pam::sendFrame(m_socket, pam::Kind::StartFace, {});
+  }
+
   void PamClient::Channel::cancel() {
+    m_facePending = false;
     m_session.clear();
     if (m_socket >= 0) {
       ::close(std::exchange(m_socket, -1));
@@ -301,6 +318,10 @@ namespace greeter {
     const bool verifying = std::exchange(m_verifying, false);
     if (m_child > 0) {
       const pid_t child = std::exchange(m_child, -1);
+      if (m_scan) {
+        // A camera subprocess may still own the device when its helper exits.
+        ::kill(-child, SIGKILL);
+      }
       int status;
       if (waitFor(child, status, WNOHANG) == 0) {
         if (verifying) {
@@ -375,9 +396,9 @@ namespace greeter {
     }
     const auto now = bootMs();
     if (now < 0 || now >= m_deadline) {
-      // Only an unanswered unlock question can expire quietly. Discard late
+      // Only an unanswered question can expire quietly. Discard late
       // verification results even when the helper has already replied (greeter-auth).
-      return finish(now >= 0 && unlockQuestion() ? Message::Expired : Message::Failed);
+      return finish(now >= 0 && question() ? Message::Expired : Message::Failed);
     }
     if (startIdx >= fds.size() || !fds[startIdx].revents) {
       return;
@@ -413,6 +434,12 @@ namespace greeter {
     if (frame.kind() == pam::Kind::ScanStopped && !m_session.empty() && frame.text().empty()) {
       return m_conversation(Message::ScanInfo, {});
     }
+    if (frame.kind() == pam::Kind::FaceInfo || frame.kind() == pam::Kind::FaceError) {
+      return m_conversation(frame.kind() == pam::Kind::FaceInfo ? Message::FaceInfo : Message::FaceError, frame.text());
+    }
+    if (frame.kind() == pam::Kind::FaceStopped && !m_session.empty() && frame.text().empty()) {
+      return m_conversation(Message::FaceInfo, {});
+    }
     if (m_state == State::Question && frame.kind() != pam::Kind::ScanReady) {
       return finish(Message::Failed);
     }
@@ -421,6 +448,9 @@ namespace greeter {
     case pam::Kind::Secret:
     case pam::Kind::Visible:
       m_state = State::Question;
+      if (m_facePending && !requestFace()) {
+        return finish(Message::Failed);
+      }
       return m_conversation(frame.kind() == pam::Kind::Secret ? Message::Secret : Message::Visible, frame.text());
     case pam::Kind::Info:
       return m_conversation(Message::Info, frame.text());
@@ -440,6 +470,10 @@ namespace greeter {
     case pam::Kind::ScanInfo:
     case pam::Kind::ScanError:
     case pam::Kind::ScanStopped:
+    case pam::Kind::StartFace:
+    case pam::Kind::FaceInfo:
+    case pam::Kind::FaceError:
+    case pam::Kind::FaceStopped:
     case pam::Kind::Account:
     case pam::Kind::Session:
     case pam::Kind::Answer:

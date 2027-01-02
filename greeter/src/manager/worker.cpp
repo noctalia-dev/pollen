@@ -247,15 +247,20 @@ namespace greeter::manager {
     const Session greeter{
         .cmd = {POLLEN_LOGIN_UMBRIEL, "--greeter", POLLEN_LOGIN_UI}, .env = {"XDG_SESSION_TYPE=wayland"}
     };
-    PamSession pam(PamSession::Role::Greeter, -1);
+    PamSession pam(PamSession::Greeter{});
     return pam.authorize(user, target.tty()) && run(pam, user, greeter, control, target, path.c_str());
   }
 
   bool runLogin(int control, uid_t greeter, int client, std::string_view account, Method method, const Target& target) {
     using namespace greeter::pam;
-    const bool scan = method == Method::Fingerprint;
+    const bool scan = method != Method::Interactive;
+    // A module such as Howdy can run the camera in a child process. Keep it
+    // in the scan's own process group so cancellation releases the device.
+    if (scan && (::setpgid(0, 0) != 0 || stopping)) {
+      return false;
+    }
     const auto user = identity(account);
-    PamSession transaction(scan ? PamSession::Role::Fingerprint : PamSession::Role::User, client);
+    PamSession transaction(method, client, control);
     const auto authenticated = Control::Authenticated;
     Control selection{};
     if (!user) {
@@ -281,8 +286,11 @@ namespace greeter::manager {
     if (choice.receive(client) != Read::Packet) {
       return false;
     }
-    // A password sent just as a scan won belongs to the retired worker. Discard it without
-    // forwarding it to PAM. Only the subsequent explicit session selection can commit login.
+    // A wake request and password sent just as a scan won belong to the retired worker.
+    // Only the subsequent explicit session selection can commit login.
+    if (scan && choice.kind() == Kind::StartFace && choice.text().empty() && choice.receive(client) != Read::Packet) {
+      return false;
+    }
     if (scan && choice.kind() == Kind::Answer && choice.receive(client) != Read::Packet) {
       return false;
     }

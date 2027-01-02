@@ -12,19 +12,20 @@
 namespace {
   using namespace greeter::pam;
 
-  bool authenticate(const char* scanService) {
+  bool authenticate(Method method) {
     const uid_t uid = ::getuid();
     const std::string owner = greeter::sessionUser();
     if (owner.empty()) {
       return false;
     }
+    const auto* scanService = method == Method::Face ? kUnlockFace
+        : method == Method::Fingerprint              ? kUnlockFingerprint
+                                                     : nullptr;
     if (scanService
         && (!installed(scanService) || ::access((std::string(kPolicyDir) + "/" + scanService).c_str(), R_OK) != 0)) {
       return false;
     }
-    SessionConversation channel{
-        kSocket, scanService ? SessionConversation::Mode::Scan : SessionConversation::Mode::Interactive
-    };
+    SessionConversation channel{kSocket, method};
     if (!scanService) {
       // Wait for an abandoned helper to finish, including PAM's failure delay.
       // The kernel drops the lock when its owner exits.
@@ -66,11 +67,11 @@ namespace {
 
 int main(int argc, char* argv[]) {
   using namespace greeter::pam;
-  const char* scanService = nullptr;
+  auto method = Method::Interactive;
   if (argc == 2 && std::string_view(argv[1]) == kFingerprintOption) {
-    scanService = kUnlockFingerprint;
+    method = Method::Fingerprint;
   } else if (argc == 2 && std::string_view(argv[1]) == kFaceOption) {
-    scanService = kUnlockFace;
+    method = Method::Face;
   } else if (argc != 1) {
     return EXIT_FAILURE;
   }
@@ -87,6 +88,6 @@ int main(int argc, char* argv[]) {
       || peer.uid != ::getuid()) {
     return EXIT_FAILURE;
   }
-  const bool success = authenticate(scanService) && awaitingPeer(kSocket);
+  const bool success = authenticate(method) && awaitingPeer(kSocket);
   return sendFrame(kSocket, Kind::Result, success ? kSuccess : kFailure) && success ? EXIT_SUCCESS : EXIT_FAILURE;
 }

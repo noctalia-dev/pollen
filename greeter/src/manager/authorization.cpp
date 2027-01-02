@@ -3,47 +3,67 @@
 #include "auth/pam_protocol.h"
 
 #include <chrono>
+#include <utility>
 
 namespace greeter::manager {
   namespace {
-    bool authenticated(const pollfd& channel) {
+    std::optional<Control> receive(const pollfd& channel) {
       Control result{};
-      return channel.revents == POLLIN
-          && ::recv(channel.fd, &result, sizeof(result), MSG_TRUNC | MSG_DONTWAIT) == sizeof(result)
-          && result == Control::Authenticated;
+      if (channel.revents != POLLIN
+          || ::recv(channel.fd, &result, sizeof(result), MSG_TRUNC | MSG_DONTWAIT) != sizeof(result)) {
+        return {};
+      }
+      return result;
     }
   } // namespace
 
-  std::optional<Method> awaitAuthentication(int interactive, int fingerprint, int client, int watch, int screen) {
+  std::optional<Method> awaitAuthentication(
+      int interactive, int fingerprint, int client, int watch, int screen, std::function<int()> startFace
+  ) {
     using namespace std::chrono;
     const auto deadline = steady_clock::now() + seconds(120);
-    pollfd events[]{
-        {interactive, POLLIN, 0}, {fingerprint, POLLIN, 0}, {watch, POLLPRI, 0}, {screen, POLLIN, 0}, {client, 0, 0}
+    pollfd events[]{{interactive, POLLIN, 0}, {fingerprint, POLLIN, 0}, {-1, POLLIN, 0},
+                    {watch, POLLPRI, 0},      {screen, POLLIN, 0},      {client, 0, 0}};
+    auto& [primary, reader, camera, terminal, greeter, connection] = events;
+    const auto retire = [client](pollfd& scan, pam::Kind stopped) {
+      if (!scan.revents) {
+        return true;
+      }
+      scan.fd = -1;
+      return pam::sendFrame(client, stopped, {});
     };
     for (;;) {
       const auto remaining = ceil<milliseconds>(deadline - steady_clock::now()).count();
       if (remaining <= 0
-          || ::poll(events, 5, static_cast<int>(remaining)) <= 0
-          || events[2].revents
-          || events[3].revents
-          || events[4].revents) {
+          || ::poll(events, std::size(events), static_cast<int>(remaining)) <= 0
+          || terminal.revents
+          || greeter.revents
+          || connection.revents) {
         return {};
       }
       // A tie goes to the interactive transaction so PAM can use its password for session setup.
-      if (authenticated(events[0])) {
+      const auto result = receive(primary);
+      if (result == Control::Authenticated) {
         return Method::Interactive;
       }
-      if (authenticated(events[1])) {
+      if (receive(reader) == Control::Authenticated) {
         return Method::Fingerprint;
       }
-      if (events[0].revents) {
-        return {};
+      if (receive(camera) == Control::Authenticated) {
+        return Method::Face;
       }
-      if (events[1].revents) {
-        events[1].fd = -1;
-        if (!pam::sendFrame(client, pam::Kind::ScanStopped, {})) {
+      if (primary.revents) {
+        if (result != Control::StartFace || !startFace) {
           return {};
         }
+        auto start = std::exchange(startFace, {});
+        camera.fd = start();
+        if (camera.fd < 0 && !pam::sendFrame(client, pam::Kind::FaceStopped, {})) {
+          return {};
+        }
+      }
+      if (!retire(reader, pam::Kind::ScanStopped) || !retire(camera, pam::Kind::FaceStopped)) {
+        return {};
       }
     }
   }

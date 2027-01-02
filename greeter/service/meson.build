@@ -57,7 +57,7 @@ foreach _key, _value : _greeter_names
 endforeach
 
 _policies = [_greeter_names['GREETER_PAM'], _greeter_names['USER_PAM']]
-_scan_policies = ['pollen-login-fingerprint', 'pollen-unlock-fingerprint', 'pollen-unlock-face']
+_scan_policies = ['pollen-login-fingerprint', 'pollen-login-face', 'pollen-unlock-fingerprint', 'pollen-unlock-face']
 if get_option('pam_service').to_lower() in _scan_policies
   error('Use a separate PAM service for interactive unlock')
 endif

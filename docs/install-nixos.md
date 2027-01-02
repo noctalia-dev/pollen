@@ -181,9 +181,29 @@ sudo nixos-rebuild boot --flake .#my-pc
 
 If you can’t sign in, select your previous generation in the boot menu.
 
-## Unlock with your face
+## Sign in or unlock with your face
 
-If you’ve already [set up Gaze on NixOS](https://gaze.gundulabs.com/main/guide/nixos.html) and enrolled your face, add this to `pollen.nix` to allow a face match instead of a password on the lock screen.
+Face sign-in and face unlock are independent. Each allows a face match alone to authorize access. Keep password sign-in available. If your system requires both a face match and a password, keep that requirement in the interactive PAM policy and skip these examples.
+
+For fingerprint sign-in and unlock, see the [separate PAM services](https://github.com/noctalia-dev/pollen/blob/main/greeter/README.md#fingerprint-and-face-authentication).
+
+### Gaze
+
+After [setting up Gaze](https://gaze.gundulabs.com/main/guide/nixos.html) and enrolling your face, add either or both examples to `pollen.nix`.
+
+For **Pollen Login**, move any Gaze rule you added to `pollen-login` into the separate service below. Leave password authentication enabled in `pollen-login`. This lets you submit a password while the camera scans. The [`local` argument](https://gaze.gundulabs.com/main/guide/pam.html#root-services-must-be-known-to-be-local) belongs only on the dedicated local login service.
+
+```nix
+security.pam.services.pollen-login-face = {
+  startSession = true;
+  gaze.enable = true;
+  rules.auth.gaze.args = [ "local" ];
+  unixAuth = false;
+  fprintAuth = false;
+};
+```
+
+For the **lock screen**, use this with any display manager.
 
 ```nix
 security.pam.services.pollen-unlock-face = {
@@ -193,6 +213,22 @@ security.pam.services.pollen-unlock-face = {
 };
 ```
 
-The camera starts when the display wakes, the computer resumes or you interact with the lock screen. You can still type your password. This works with any login manager and leaves sign-in at boot unchanged.
+### Howdy
 
-For fingerprint sign-in and unlock, see the [separate PAM services](https://github.com/noctalia-dev/pollen/blob/main/greeter/README.md#fingerprint-and-face-authentication).
+For local accounts with [Howdy](https://github.com/boltgolt/howdy) 3 already configured and enrolled, add `config` to the arguments at the top of `pollen.nix`, alongside `pkgs` and `pollen`. For **Pollen Login**, use this instead of the Gaze sign-in example.
+
+```nix
+services.howdy.settings.core.workaround = "off";
+security.pam.services.pollen-login.howdy.enable = false;
+security.pam.services.pollen-login-face.text = ''
+  auth requisite ${config.security.pam.package}/lib/security/pam_localuser.so
+  auth sufficient ${config.services.howdy.package}/lib/security/pam_howdy.so
+  auth required ${config.security.pam.package}/lib/security/pam_deny.so
+  account include pollen-login
+  session include pollen-login
+'';
+```
+
+Howdy’s `workaround` setting applies system-wide. Pollen handles password entry separately. The local account check also supplies the credential step that Howdy skips.
+
+For the **lock screen**, check whether Howdy also runs in `security.pam.services.login`. Pollen uses that service for interactive unlock by default, and it also affects console logins. Use `pollen-unlock-face` for a separate scan only if Howdy works as the signed-in user. Keep face models private and use Gaze for unlock if Howdy needs root access.
