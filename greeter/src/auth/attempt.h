@@ -4,6 +4,16 @@
 #include <ctime>
 
 namespace greeter::pam {
+  inline constexpr std::int64_t kTimeoutMs = 60'000;
+
+  inline std::int64_t bootMs() {
+    timespec time{};
+    if (::clock_gettime(CLOCK_BOOTTIME, &time) < 0) {
+      return -1;
+    }
+    return time.tv_sec * 1000 + time.tv_nsec / 1'000'000;
+  }
+
   // A short suspend can end well before the usual authentication timeout.
   // BOOTTIME includes sleep, while MONOTONIC excludes it.
   class AttemptClock {

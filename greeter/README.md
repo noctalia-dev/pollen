@@ -112,6 +112,8 @@ If the sign-in prompt crashes, Umbriel keeps the background visible and restarts
 
 ## Sign in with Pollen
 
+If your account is selected, type your password and press **Enter** or click **Log in**. Follow any additional prompts from your system.
+
 Click your name to change accounts, or select **Other user** to enter a username. The account list shows public profile pictures from AccountsService when available.
 
 Click the session name to choose **Pollen** for the full desktop, **Umbriel** for the compositor alone, or another installed Wayland session. You can [set a default session](#choose-a-default-session) for first sign-in.

@@ -4,7 +4,6 @@
 
 #include <csignal>
 #include <cstdlib>
-#include <ctime>
 #include <fcntl.h>
 #include <filesystem>
 #include <spawn.h>
@@ -20,15 +19,8 @@ extern "C" {
 
 namespace greeter {
   namespace {
-    constexpr std::int64_t kTimeoutMs = 60'000;
-
-    std::int64_t bootMs() {
-      timespec time{};
-      if (::clock_gettime(CLOCK_BOOTTIME, &time) < 0) {
-        return -1;
-      }
-      return time.tv_sec * 1000 + time.tv_nsec / 1'000'000;
-    }
+    using pam::bootMs;
+    using pam::kTimeoutMs;
 
     // Above the descriptors the helper receives, so that setting those up cannot clobber it.
     int authLock() {

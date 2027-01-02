@@ -1,5 +1,6 @@
 #include "auth/pam_client.h"
 #include "auth/pam_protocol.h"
+#include "prompt/login_password.h"
 #include "tests/test_check.h"
 
 #include <algorithm>
@@ -108,6 +109,30 @@ namespace {
       idle();
     }
   };
+
+  void loginPassword() {
+    LoginPassword password;
+    TEST_CHECK(password.expired());
+    password.edited();
+    elapsed += 45;
+    TEST_CHECK(!password.expired());
+    password.edited();
+    elapsed += 30;
+    TEST_CHECK(!password.expired());
+    elapsed += 31;
+    TEST_CHECK(password.expired());
+    password.edited();
+    suspended += 1;
+    TEST_CHECK(password.expired());
+
+    TEST_CHECK(LoginPassword::matches(Message::Secret, "Password: ", "Password"));
+    TEST_CHECK(LoginPassword::matches(Message::Secret, "Password", "Passwort"));
+    TEST_CHECK(LoginPassword::matches(Message::Secret, "Passwort:", "Passwort"));
+    TEST_CHECK(!LoginPassword::matches(Message::Visible, "Password:", "Password"));
+    for (const auto* prompt : {"", "PIN:", "New password:", "Password: OTP", "Password:\xff"}) {
+      TEST_CHECK(!LoginPassword::matches(Message::Secret, prompt, "Password"));
+    }
+  }
 
   void loginSocket() {
     Fixture f;
@@ -344,6 +369,7 @@ int main(int argc, char** argv) {
   ::sigaddset(&mask, SIGTERM);
   TEST_CHECK(::sigprocmask(SIG_BLOCK, &mask, nullptr) == 0);
 
+  loginPassword();
   loginSocket();
   Fixture f;
   f.batch("second", Message::Success);

@@ -122,6 +122,14 @@ namespace greeter {
     m_detached = buildForm(m_live);
     if (m_live.username) {
       m_live.username->setOnChange([this](const auto&) { syncDisplays(); });
+      m_live.answer->setOnChange([this](const auto&) {
+        if (enteringPassword()) {
+          // A key can arrive in the same dispatch as account selection. Only
+          // an explicit submission may offer this password to PAM.
+          m_autoStart = AutoStart::None;
+          m_password.edited();
+        }
+      });
     }
     indicators();
     refresh();
@@ -189,18 +197,41 @@ namespace greeter {
     return root;
   }
 
+  bool Prompt::enteringPassword() const {
+    return m_mode == Mode::Login
+        && m_account < m_accounts.size()
+        && !m_sessions.empty()
+        && (m_stage == Stage::Ready || m_stage == Stage::Failed);
+  }
+
+  bool Prompt::expirePassword() {
+    if ((!enteringPassword() && m_stage != Stage::SubmittingPassword)
+        || m_live.answer->value().empty()
+        || !m_password.expired()) {
+      return false;
+    }
+    m_live.answer->setValue({});
+    if (m_stage == Stage::SubmittingPassword) {
+      m_stage = Stage::Waiting;
+    }
+    return true;
+  }
+
   void Prompt::updateActive(bool active) {
     if (!active) {
-      if (m_stage == Stage::Waiting || m_stage == Stage::Question) {
+      if (m_stage == Stage::Waiting || m_stage == Stage::SubmittingPassword || m_stage == Stage::Question) {
         cancel();
         if (m_mode == Mode::Lock) {
           m_autoStart = AutoStart::OnFocus;
         }
+      } else if (enteringPassword() && !m_live.answer->value().empty()) {
+        m_live.answer->setValue({});
       } else if (m_autoStart == AutoStart::OnPointer) {
         m_autoStart = AutoStart::OnFocus;
       }
       return;
     }
+    expirePassword();
     if (m_autoStart != AutoStart::OnFocus) {
       return;
     }
@@ -489,7 +520,7 @@ namespace greeter {
     }
     if (m_picker != Picker::None) {
       revealChoice();
-    } else if (m_stage == Stage::Question) {
+    } else if (m_live.answer->enabled()) {
       m_dispatcher.setFocus(m_live.answer->inputArea());
     } else if (m_live.username && m_live.username->visible() && m_live.username->enabled()) {
       m_dispatcher.setFocus(m_live.username->inputArea());
@@ -528,7 +559,7 @@ namespace greeter {
       view.scan->setText(m_live.scan->text());
       view.scan->setVisible(m_live.scan->visible());
     }
-    const bool waiting = m_stage == Stage::Waiting;
+    const bool waiting = m_stage == Stage::Waiting || m_stage == Stage::SubmittingPassword;
     const bool question = m_stage == Stage::Question;
     const bool starting = m_stage == Stage::Starting;
     const bool login = m_mode == Mode::Login;
@@ -555,18 +586,23 @@ namespace greeter {
       }
     }
     const auto password = i18n::tr("greeter.password");
+    const bool initial = enteringPassword();
+    if (initial) {
+      view.answer->setPasswordMode(true);
+    }
     const bool passwordPrompt =
-        question && (view.question->text() == password || view.question->text() == password + ":");
+        initial || (question && (view.question->text() == password || view.question->text() == password + ":"));
     view.question->setVisible(question && !passwordPrompt);
     view.answer->setPlaceholder(passwordPrompt ? password : "");
-    view.answer->setVisible(question);
-    view.answer->setEnabled(question);
+    view.answer->setVisible(initial || question);
+    view.answer->setEnabled(initial || question);
     view.cancel->setVisible(waiting || question);
     view.submit->setEnabled(!waiting && !starting && !unavailable);
     view.submit->setText(
         i18n::tr(
             starting                       ? "greeter.starting"
                 : waiting                  ? "greeter.busy"
+                : initial                  ? "greeter.login"
                 : m_stage == Stage::Failed ? "greeter.retry"
                 : !login                   ? "greeter.unlock"
                 : question                 ? "greeter.login"
@@ -604,6 +640,15 @@ namespace greeter {
       return;
     case Message::Secret:
     case Message::Visible:
+      if (m_stage == Stage::SubmittingPassword
+          && !m_password.expired()
+          && LoginPassword::matches(kind, text, i18n::tr("greeter.password"))) {
+        m_stage = Stage::Waiting;
+        if (!sendAnswer()) {
+          message(Message::Failed, {});
+        }
+        return;
+      }
       m_live.answer->setValue({});
       m_live.answer->setPasswordMode(kind == Message::Secret);
       text = displayText(text);
@@ -652,18 +697,24 @@ namespace greeter {
     refresh();
   }
 
+  bool Prompt::sendAnswer() {
+    const bool accepted = m_auth.answer(m_live.answer->value());
+    m_live.answer->setValue({});
+    return accepted;
+  }
+
   void Prompt::submit() {
     const bool answer = m_stage == Stage::Question;
-    if (!m_live.submit->enabled() || m_picker != Picker::None || complete()) {
+    if (!m_live.submit->enabled() || m_picker != Picker::None || complete() || expirePassword()) {
       return;
     }
     m_autoStart = AutoStart::None;
     ++m_revision;
     status({});
+    const bool password = enteringPassword() && !m_live.answer->value().empty();
     bool accepted;
     if (answer) {
-      accepted = m_auth.answer(m_live.answer->value());
-      m_live.answer->setValue({});
+      accepted = sendAnswer();
     } else if (m_mode == Mode::Lock) {
       accepted = m_auth.start(pam::installed(pam::kUnlockFingerprint));
     } else {
@@ -679,7 +730,7 @@ namespace greeter {
       message(Message::Failed, {});
       return;
     }
-    m_stage = Stage::Waiting;
+    m_stage = password ? Stage::SubmittingPassword : Stage::Waiting;
     refresh();
   }
 
@@ -723,6 +774,9 @@ namespace greeter {
         m_live.menu->setHighlightedIndex(KeySymbol::isHome(key) ? 0 : m_live.menu->entryCount() - 1);
         revealChoice();
       }
+      return;
+    }
+    if (expirePassword() && KeySymbol::isEnter(key)) {
       return;
     }
     m_auth.activity();

@@ -20,7 +20,9 @@ Choose **Pollen** on the login screen to start the desktop and save compositor s
 
 You can start Pollen from your current display manager. To use Pollen’s sign-in screen at boot, install Pollen Greeter with `pollen-login` and a matching version of Umbriel.
 
-In Pollen Greeter, click your name or photo to switch accounts. Click the session name to switch desktops. Pollen remembers the last session you signed in to for each listed account. **Other user** uses the computer’s default and doesn’t remember your choice.
+In Pollen Greeter, type your password and press **Enter** or choose **Log in**. If your account isn’t listed, choose **Other user**, enter your username and follow the prompts.
+
+Click your name or photo to switch accounts. Click the session name to switch desktops. Pollen remembers the last session you signed in to for each listed account. **Other user** uses the computer’s default and doesn’t remember your choice.
 
 On multiple displays, you can sign in or unlock from any screen. Click the password field on another screen to continue typing there. Only the active screen shows password feedback.
 

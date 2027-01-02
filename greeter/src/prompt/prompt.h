@@ -3,6 +3,7 @@
 #include "auth/pam_client.h"
 #include "login/session_preferences.h"
 #include "login/sessions.h"
+#include "prompt/login_password.h"
 #include "render/render_target.h"
 #include "render/scene/input_dispatcher.h"
 
@@ -55,7 +56,7 @@ namespace greeter {
     void indicators();
 
   private:
-    enum class Stage { Ready, Waiting, Question, Failed, Starting, Done };
+    enum class Stage { Ready, SubmittingPassword, Waiting, Question, Failed, Starting, Done };
     enum class AutoStart { OnFocus, OnPointer, None };
     enum class Picker { None, Account, Session };
 
@@ -100,6 +101,9 @@ namespace greeter {
     void status(std::string_view text, bool error = false);
     void refresh();
     void focus();
+    bool enteringPassword() const;
+    bool expirePassword();
+    bool sendAnswer();
     void submit();
     void cancel();
 
@@ -116,6 +120,7 @@ namespace greeter {
     std::uint64_t m_revision = 0;
     const Mode m_mode;
     PamClient m_auth;
+    LoginPassword m_password;
 
     const SessionPreferences& m_preferences;
     std::vector<Account> m_accounts;
