@@ -127,6 +127,15 @@ install_data('assets/pollen.portal',
   install_dir: get_option('datadir') / 'xdg-desktop-portal' / 'portals',
   install_tag: 'pollen-desktop',
 )
+install_data('data/dev.noctalia.Pollen.Annotate.desktop',
+  install_dir: get_option('datadir') / 'applications',
+  install_tag: 'pollen-desktop',
+)
+install_data('../brand/logo/pollen-mark.svg',
+  rename: 'dev.noctalia.Pollen.Annotate.svg',
+  install_dir: get_option('datadir') / 'icons/hicolor/scalable/apps',
+  install_tag: 'pollen-desktop',
+)
 install_subdir('assets/templates',
   install_dir: get_option('datadir') / 'pollen-desktop' / 'assets',
   install_tag: 'pollen-desktop',

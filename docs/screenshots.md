@@ -29,7 +29,7 @@ These settings also apply to Umbriel’s own `screenshot-region`, `screenshot-ou
 
 Turn on `remember_last_region` in [Screenshots](reference/pollen/activity.md#shell-screenshot) to start with your last selection, even after pressing **Esc**. With no modifier configured, drag inside the box to move it or drag an edge to resize it.
 
-Screen capture requires Umbriel with `umbriel-screen-capture-v1`. You can still open an existing image with `pollen-msg annotate <path>` without capture support.
+Screen capture requires Umbriel with `umbriel-screen-capture-v1`. You can still open an existing image with **Annotate** in the file manager’s **Open With** menu, or with `pollen-msg annotate <path>`, without capture support.
 
 ## Choose a screen
 
