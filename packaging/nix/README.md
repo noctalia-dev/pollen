@@ -60,15 +60,20 @@ in
 
 ## Package the login manager
 
-Installing `pollen-greeter` makes the lock screen available to Umbriel and
-leaves your login manager unchanged. The default derivation omits the native
-`pollen-login` manager. To package it, [select an init service](../../greeter/README.md#package-a-login-service)
-in the greeter’s Meson flags and provide the greeter account and both PAM
-policies. For appearance sharing, register the greeter package with
-`services.dbus.packages` and set `security.polkit.enable = true`.
+The flake’s `pollen-greeter` includes the lock screen, `pollen-login`, its
+systemd unit and a tmpfiles rule. The manager uses the flake’s Umbriel
+executable. Installing the package alone leaves your login manager unchanged.
+For a lock-only build, use `pollen-greeter.override { umbriel = null; }`.
 
-When packaging `pollen-login`, set `-Dgreeter_umbriel` to the absolute path
-of the matching Umbriel executable. Set
+To run Pollen Login on NixOS, provision the [greeter account](../../greeter/README.md#greeter-account)
+and both [PAM policies](../../greeter/README.md#pam-policies).
+The package expects the user and group `pollen-greeter`. Add the package
+to `systemd.packages` and `systemd.tmpfiles.packages`. The tmpfiles rule
+creates `/var/lib/pollen-greeter` for session history. If the account uses a
+different home, create it separately.
+
+For appearance sharing, register the package with `services.dbus.packages`
+and set `security.polkit.enable = true`. Set
 `systemd.services.pollen-login.restartIfChanged = false;` in your NixOS
 configuration to keep the login manager running across switches.
 Set `environment.pathsToLink = [ "/share/wayland-sessions" ];` to keep the

@@ -4,6 +4,7 @@
   stdenv,
   tomlplusplus,
   pollen-toolkit,
+  umbriel ? null,
 }:
 stdenv.mkDerivation {
   pname = "pollen-greeter";
@@ -36,6 +37,14 @@ stdenv.mkDerivation {
     "-Dgreeter=enabled"
     "-Dtoolkit_libdir=${pollen-toolkit}/lib/pollen"
     "-Dtests=disabled"
+  ]
+  ++ lib.optionals (umbriel != null) [
+    (lib.mesonOption "greeter_init" "systemd")
+    (lib.mesonOption "greeter_dependencies" "dbus.service")
+    (lib.mesonOption "greeter_umbriel" (lib.getExe umbriel))
+    (lib.mesonOption "greeter_user" "pollen-greeter")
+    (lib.mesonOption "greeter_state_dir" "/var/lib/pollen-greeter")
+    (lib.mesonOption "greeter_service_dir" "${placeholder "out"}/lib/systemd/system")
   ];
   mesonInstallTags = [ "pollen-greeter" ];
   meta = {

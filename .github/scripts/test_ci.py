@@ -107,11 +107,12 @@ class ChangesTest(unittest.TestCase):
         for path in ("packaging/nix/pollen-toolkit.nix", "flake.lock"):
             self.assertEqual(set(plan([path])["packages"]), set(PACKAGE_NAMES.values()))
 
-    def test_devshell_only_evaluates_the_flake(self):
-        jobs = plan(["packaging/nix/devshell.nix"])
-        self.assertTrue(jobs["packaging"])
-        self.assertEqual(jobs["packages"], [])
-        self.assertEqual(jobs["native"], [])
+    def test_nix_helpers_only_evaluate_the_flake(self):
+        for path in ("packaging/nix/devshell.nix", "packaging/nix/modules.nix"):
+            jobs = plan([path])
+            self.assertTrue(jobs["packaging"])
+            self.assertEqual(jobs["packages"], [])
+            self.assertEqual(jobs["native"], [])
         mixed = plan(["packaging/nix/devshell.nix", "desktop/app/application.cpp"])
         self.assertTrue(mixed["packaging"])
         self.assertEqual(mixed["packages"], [])

@@ -97,7 +97,9 @@ def plan(paths, *, full=False, tag=""):
     workflows = full or (bool(tag) and tests == COMPONENTS) or any(path.startswith(".github/") for path in paths)
     return {
         "native": native,
-        "packaging": bool(packages) or "packaging/nix/devshell.nix" in paths,
+        "packaging": bool(packages) or any(
+            path.startswith("packaging/nix/") and path.endswith(".nix") for path in paths
+        ),
         "packages": sorted(PACKAGE_NAMES[name] for name in packages),
         "website": website,
         "lint": lint,

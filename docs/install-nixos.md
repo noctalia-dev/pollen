@@ -88,6 +88,49 @@ Next, [log in to Pollen](first-login.md).
 
 Remove `packages.pollen-calc` if you don’t want Calculator. To skip Luciole, remove it from both lists. Pollen then uses GTK’s Open and Save dialogs.
 
+## Configure your account
+
+To turn off desktop sounds for one user, add this to `pollen.nix`. Replace `alex` with your username.
+
+::: tabs
+== Home Manager
+```nix
+home-manager.users.alex = {
+  imports = [ pollen.homeModules.default ];
+  programs.pollen = {
+    enable = true;
+    package = null; # NixOS already installs Desktop
+    settings.audio.enable_sounds = false;
+  };
+};
+```
+== Hjem
+```nix
+hjem.users.alex = {
+  imports = [ pollen.hjemModules.default ];
+  programs.pollen = {
+    enable = true;
+    package = null; # NixOS already installs Desktop
+    settings.audio.enable_sounds = false;
+  };
+};
+```
+:::
+
+Remove the `package` line to install Desktop for just this user. Set [Desktop preferences](reference/pollen/README.md) with Nix attributes, TOML text or `settings = ./desktop.toml;`. Changes in Settings take priority until you reset them.
+
+The same import lets you configure [`programs.umbriel`](reference/umbriel/README.md) and [`programs.luciole`](reference/luciole/README.md) independently. If you already manage either elsewhere, replace `.default` with `.pollen` to import just Desktop. Single imports also exist for `.umbriel` and `.luciole`.
+
+## Use Tack
+
+If you manage your inputs with [Tack](https://github.com/manic-systems/tack), add Pollen to your existing pins.
+
+```sh
+tack add pollen github:noctalia-dev/pollen --flake
+```
+
+In your `nixosSystem` configuration, use `specialArgs.pollen = (import ./.tack).pollen;` to make the same packages and modules available in `pollen.nix`. Run `tack update pollen` to update the pin.
+
 ## Try one app first
 
 You can run some apps without installing the desktop:
@@ -117,8 +160,8 @@ programs.gnupg.agent = {
 };
 ```
 
-If you also sign in without a display, use `packages.pinentry-pollen.override { terminalPinentry = pkgs.pinentry-curses; }` as the package.
+In a terminal-only session, the flake’s Pinentry uses `pinentry-curses` automatically. To require Wayland, use `packages.pinentry-pollen.override { terminalPinentry = null; }`.
 
 ## Use the Pollen login screen
 
-There is no NixOS module for Pollen’s login manager yet. The lock screen works with the one you have. To package the login manager yourself, see the [Nix packaging notes](https://github.com/noctalia-dev/pollen/blob/main/packaging/nix/README.md#package-the-login-manager).
+The flake’s `pollen-greeter` includes the lock screen and Pollen Login. Installing it keeps your current login manager. To use Pollen Login at startup, you still need to set up the greeter account, PAM and the systemd service. See the [Nix packaging notes](https://github.com/noctalia-dev/pollen/blob/main/packaging/nix/README.md#package-the-login-manager).

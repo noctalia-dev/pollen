@@ -9,6 +9,7 @@
         nixpkgs.lib.genAttrs [ "x86_64-linux" "aarch64-linux" ] (
           system: f nixpkgs.legacyPackages.${system}
         );
+      modulesFor = import ./packaging/nix/modules.nix self.packages;
     in
     {
       packages = eachSystem (pkgs: rec {
@@ -22,12 +23,20 @@
         };
         pollen-calc = pkgs.callPackage ./packaging/nix/pollen-calc.nix { inherit pollen-toolkit; };
         luciole = pkgs.callPackage ./packaging/nix/luciole.nix { inherit pollen-toolkit; };
-        pinentry-pollen = pkgs.callPackage ./packaging/nix/pinentry-pollen.nix { inherit pollen-toolkit; };
+        pinentry-pollen = pkgs.callPackage ./packaging/nix/pinentry-pollen.nix {
+          inherit pollen-toolkit;
+          terminalPinentry = pkgs.pinentry-curses;
+        };
         pollen-settings = pkgs.callPackage ./packaging/nix/pollen-settings.nix { inherit pollen-toolkit; };
         pollen-desktop = pkgs.callPackage ./packaging/nix/pollen-desktop.nix { inherit pollen-toolkit; };
-        pollen-greeter = pkgs.callPackage ./packaging/nix/pollen-greeter.nix { inherit pollen-toolkit; };
+        pollen-greeter = pkgs.callPackage ./packaging/nix/pollen-greeter.nix {
+          inherit pollen-toolkit umbriel;
+        };
         pollen-session = pkgs.callPackage ./packaging/nix/pollen-session.nix { inherit pollen-desktop; };
       });
+
+      homeModules = modulesFor "homeManager";
+      hjemModules = modulesFor "hjem";
 
       devShells = eachSystem (
         pkgs:
