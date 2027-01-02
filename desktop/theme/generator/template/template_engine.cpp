@@ -17,6 +17,7 @@
 #include <cctype>
 #include <cmath>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <optional>
 #include <ranges>
@@ -57,6 +58,7 @@ namespace pollen::desktop::theme {
 
     struct TextNode {
       std::string text;
+      size_t line = 1;
     };
 
     struct ForNode;
@@ -70,6 +72,7 @@ namespace pollen::desktop::theme {
     };
 
     struct IfNode {
+      size_t line = 1;
       std::string conditionExpr;
       bool negated = false;
       std::vector<Node> thenBody;
@@ -248,13 +251,17 @@ namespace pollen::desktop::theme {
         }
         std::stringstream buffer;
         buffer << in.rdbuf();
+        if (m_options.verbose) {
+          m_errors.emplace();
+        }
         auto rendered = render(buffer.str());
         result.errorCount = rendered.errorCount;
         if (rendered.errorCount > 0) {
-          if (m_options.verbose) {
+          if (m_errors) {
             kLog.warn(
-                "failed to render template {} -> {}: {} template error(s); output not written", inputPath.string(),
-                outputPath.string(), rendered.errorCount
+                "failed to render template {} -> {}: {} distinct template error{}; output not written{}",
+                inputPath.string(), outputPath.string(), m_errors->size(), m_errors->size() == 1 ? "" : "s",
+                describeErrors()
             );
           }
           return result;
@@ -290,19 +297,62 @@ namespace pollen::desktop::theme {
       }
 
     private:
-      using Token = std::variant<std::string, std::pair<std::string, std::string>>;
+      struct Token {
+        bool isBlock = false;
+        std::string text;
+        size_t line = 1;
+      };
+
+      struct TemplateError {
+        std::string message;
+        std::vector<size_t> lines;
+      };
 
       TemplateEngine::ThemeData m_themeData;
       TemplateEngine::Options m_options;
       int m_errorCount = 0;
+      std::optional<std::vector<TemplateError>> m_errors;
+      size_t m_line = 1;
       std::optional<ScopeMap> m_colorsMap;
 
-      void logError() { ++m_errorCount; }
+      // Groups repeats of one mistake, so a removed color reads as one error with its lines.
+      template <typename... Args> void logError(std::format_string<Args...> fmt, Args&&... args) {
+        ++m_errorCount;
+        if (!m_errors) {
+          return;
+        }
+        auto message = std::format(fmt, std::forward<Args>(args)...);
+        auto it = std::ranges::find(*m_errors, message, &TemplateError::message);
+        if (it == m_errors->end()) {
+          it = m_errors->insert(it, {std::move(message), {}});
+        }
+        if (!std::ranges::contains(it->lines, m_line)) {
+          it->lines.push_back(m_line);
+        }
+      }
+
+      void logFilterError(const std::string& filter, const std::string& base) {
+        logError("cannot apply filter '{}' to '{}'", filter, base);
+      }
+
+      std::string describeErrors() const {
+        std::string out;
+        for (const auto& error : *m_errors) {
+          out += std::format("\n  {} on line{} ", error.message, error.lines.size() == 1 ? "" : "s");
+          for (size_t i = 0; i < error.lines.size(); ++i) {
+            out += std::format("{}{}", i == 0 ? "" : ", ", error.lines[i]);
+          }
+        }
+        return out;
+      }
+
+      static size_t countLines(std::string_view text) { return static_cast<size_t>(std::ranges::count(text, '\n')); }
 
       std::vector<Token> tokenize(std::string_view text) const {
         std::vector<Token> tokens;
         std::string input(text);
         size_t lastEnd = 0;
+        size_t line = 1;
         for (auto it = std::sregex_iterator(input.begin(), input.end(), kBlockRegex); it != std::sregex_iterator();
              ++it) {
           auto start = static_cast<size_t>(it->position());
@@ -322,13 +372,15 @@ namespace pollen::desktop::theme {
             }
           }
           if (adjustedStart > lastEnd) {
-            tokens.emplace_back(input.substr(lastEnd, adjustedStart - lastEnd));
+            tokens.push_back({false, input.substr(lastEnd, adjustedStart - lastEnd), line});
+            line += countLines(tokens.back().text);
           }
-          tokens.emplace_back(std::make_pair(std::string("block"), StringUtils::trim((*it)[1].str())));
+          tokens.push_back({true, StringUtils::trim((*it)[1].str()), line});
+          line += countLines(std::string_view(input).substr(adjustedStart, adjustedEnd - adjustedStart));
           lastEnd = adjustedEnd;
         }
         if (lastEnd < input.size()) {
-          tokens.emplace_back(input.substr(lastEnd));
+          tokens.push_back({false, input.substr(lastEnd), line});
         }
         return tokens;
       }
@@ -337,14 +389,13 @@ namespace pollen::desktop::theme {
       parseNodes(const std::vector<Token>& tokens, size_t& pos, const std::unordered_set<std::string>& stopKeywords) {
         std::vector<Node> nodes;
         while (pos < tokens.size()) {
-          if (const auto* text = std::get_if<std::string>(&tokens[pos])) {
-            if (!text->empty()) {
-              nodes.emplace_back(TextNode{*text});
-            }
+          const auto& token = tokens[pos];
+          if (!token.isBlock) {
+            nodes.emplace_back(TextNode{token.text, token.line});
             ++pos;
             continue;
           }
-          const auto& cmd = std::get<std::pair<std::string, std::string>>(tokens[pos]).second;
+          const auto& cmd = token.text;
           bool shouldStop = false;
           for (const auto& kw : stopKeywords) {
             if (cmd.starts_with(kw)) {
@@ -367,11 +418,12 @@ namespace pollen::desktop::theme {
       }
 
       ForNode parseFor(const std::vector<Token>& tokens, size_t& pos) {
-        const auto& cmd = std::get<std::pair<std::string, std::string>>(tokens[pos]).second;
+        const auto& cmd = tokens[pos].text;
+        m_line = tokens[pos].line;
         ++pos;
         std::smatch match;
         if (!std::regex_match(cmd, match, std::regex(R"(^for\s+(.+?)\s+in\s+(.+)$)"))) {
-          logError();
+          logError("invalid loop '{}', expected 'for <name> in <list>'", cmd);
           return {};
         }
         std::vector<std::string> variables;
@@ -389,7 +441,8 @@ namespace pollen::desktop::theme {
       }
 
       IfNode parseIf(const std::vector<Token>& tokens, size_t& pos) {
-        const auto& cmd = std::get<std::pair<std::string, std::string>>(tokens[pos]).second;
+        const auto& cmd = tokens[pos].text;
+        const size_t line = tokens[pos].line;
         ++pos;
         bool negated = false;
         std::string conditionPart = StringUtils::trim(cmd.substr(3));
@@ -405,8 +458,7 @@ namespace pollen::desktop::theme {
         auto thenBody = parseNodes(tokens, pos, {"else", "endif"});
         std::vector<Node> elseBody;
         if (pos < tokens.size()) {
-          const auto& stopCmd = std::get<std::pair<std::string, std::string>>(tokens[pos]).second;
-          if (StringUtils::trim(stopCmd) == "else") {
+          if (tokens[pos].text == "else") {
             ++pos;
             elseBody = parseNodes(tokens, pos, {"endif"});
           }
@@ -414,7 +466,7 @@ namespace pollen::desktop::theme {
         if (pos < tokens.size()) {
           ++pos;
         }
-        return {conditionExpr, negated, std::move(thenBody), std::move(elseBody)};
+        return {line, conditionExpr, negated, std::move(thenBody), std::move(elseBody)};
       }
 
       ScopeMap buildColorsMap() {
@@ -598,14 +650,14 @@ namespace pollen::desktop::theme {
               filters::RichColor color = asRichColor(resolved);
               resolved = ScopeValue(filters::applyColorArgFilter(color, name, arg));
             } catch (...) {
-              logError();
+              logFilterError(filter, base);
             }
           } else if (kSupportedFilters.contains(name)) {
             try {
               filters::RichColor color = asRichColor(resolved);
               resolved = ScopeValue(filters::applyColorFilter(color, name, arg));
             } catch (...) {
-              logError();
+              logFilterError(filter, base);
             }
           }
         }
@@ -615,7 +667,7 @@ namespace pollen::desktop::theme {
       std::string processColorExpression(const std::string& base, const std::vector<std::string>& filters) {
         std::smatch match;
         if (!std::regex_match(base, match, std::regex(R"(^colors\.([a-z_0-9]+)\.([a-z_0-9]+)\.([a-z_0-9]+)$)"))) {
-          logError();
+          logError("invalid color '{}', expected 'colors.<name>.<mode>.<format>'", base);
           return "{{" + base + "}}";
         }
         const std::string colorName = match[1].str();
@@ -624,12 +676,12 @@ namespace pollen::desktop::theme {
 
         auto modeIt = m_themeData.find(mode == "default" ? m_options.defaultMode : mode);
         if (modeIt == m_themeData.end()) {
-          logError();
+          logError("unknown color mode '{}'", mode);
           return "{{UNKNOWN:" + colorName + "." + mode + "}}";
         }
         auto colorIt = modeIt->second.find(colorName);
         if (colorIt == modeIt->second.end()) {
-          logError();
+          logError("unknown color '{}'", colorName);
           return "{{UNKNOWN:" + colorName + "." + mode + "}}";
         }
 
@@ -662,14 +714,14 @@ namespace pollen::desktop::theme {
             try {
               color = filters::applyColorArgFilter(color, name, arg);
             } catch (...) {
-              logError();
+              logFilterError(filterStr, base);
               return "{{" + base + "}}";
             }
           } else if (kSupportedFilters.contains(name)) {
             try {
               color = filters::applyColorFilter(color, name, arg);
             } catch (...) {
-              logError();
+              logFilterError(filterStr, base);
               return "{{" + base + "}}";
             }
           }
@@ -687,7 +739,7 @@ namespace pollen::desktop::theme {
 
         std::smatch match;
         if (!std::regex_match(base, match, std::regex(R"(^palettes\.([a-z_]+)\.(_?\d+)\.([a-z_]+)$)"))) {
-          logError();
+          logError("invalid palette color '{}', expected 'palettes.<family>.<tone>.<format>'", base);
           return "{{" + base + "}}";
         }
         const std::string family = match[1].str();
@@ -700,18 +752,18 @@ namespace pollen::desktop::theme {
 
         const auto mapped = paletteColorMap.find(family);
         if (mapped == paletteColorMap.end()) {
-          logError();
+          logError("unknown palette '{}'", family);
           return "{{UNKNOWN:" + family + "}}";
         }
 
         auto modeIt = m_themeData.find(m_options.defaultMode);
         if (modeIt == m_themeData.end()) {
-          logError();
+          logError("unknown color mode '{}'", m_options.defaultMode);
           return "{{UNKNOWN:" + family + "}}";
         }
         auto colorIt = modeIt->second.find(mapped->second);
         if (colorIt == modeIt->second.end()) {
-          logError();
+          logError("unknown color '{}'", mapped->second);
           return "{{UNKNOWN:" + family + "}}";
         }
 
@@ -719,7 +771,7 @@ namespace pollen::desktop::theme {
         try {
           tone = std::stoi(toneStr);
         } catch (...) {
-          logError();
+          logError("invalid palette tone '{}'", toneStr);
           return "{{" + base + "}}";
         }
 
@@ -754,14 +806,14 @@ namespace pollen::desktop::theme {
             try {
               color = filters::applyColorArgFilter(color, name, arg);
             } catch (...) {
-              logError();
+              logFilterError(filterStr, base);
               return "{{" + base + "}}";
             }
           } else if (kSupportedFilters.contains(name)) {
             try {
               color = filters::applyColorFilter(color, name, arg);
             } catch (...) {
-              logError();
+              logFilterError(filterStr, base);
               return "{{" + base + "}}";
             }
           }
@@ -769,13 +821,17 @@ namespace pollen::desktop::theme {
         return filters::formatColor(color, formatType);
       }
 
-      std::string resolveText(std::string_view text, const VariableScope& scope) {
-        std::string input(text);
+      std::string resolveText(const TextNode& node, const VariableScope& scope) {
+        const std::string& input = node.text;
+        m_line = node.line;
         std::string output;
         size_t last = 0;
         for (auto it = std::sregex_iterator(input.begin(), input.end(), kExprRegex); it != std::sregex_iterator();
              ++it) {
-          output.append(input, last, static_cast<size_t>(it->position()) - last);
+          const auto literal = std::string_view(input).substr(last, static_cast<size_t>(it->position()) - last);
+          output += literal;
+          // Expressions never span lines, so only the text between them advances the line.
+          m_line += countLines(literal);
           const std::string expr = StringUtils::trim((*it)[1].str());
           output += scopeValueToString(resolveExpressionValue(expr, scope));
           last = static_cast<size_t>(it->position() + it->length());
@@ -838,7 +894,7 @@ namespace pollen::desktop::theme {
         std::string out;
         for (const auto& node : nodes) {
           if (const auto* text = std::get_if<TextNode>(&node)) {
-            out += resolveText(text->text, scope);
+            out += resolveText(*text, scope);
           } else if (const auto* loop = std::get_if<ForNode>(&node)) {
             out += evaluateFor(*loop, scope);
           } else if (const auto* cond = std::get_if<IfNode>(&node)) {
@@ -880,6 +936,7 @@ namespace pollen::desktop::theme {
       }
 
       std::string evaluateIf(const IfNode& node, VariableScope& scope) {
+        m_line = node.line;
         ScopeValue value = resolveExpressionValue(node.conditionExpr, scope);
         bool truthy = isTruthy(value);
         if (node.negated) {
