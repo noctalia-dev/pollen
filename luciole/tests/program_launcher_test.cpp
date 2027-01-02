@@ -246,7 +246,7 @@ namespace {
     write(file, f.recorder, true);
     const auto location = Location::fromPath(file.native());
     const auto program = prepareProgram(location, {});
-    TEST_CHECK(!program.desktop && records(f.log).size() == f.launches);
+    TEST_CHECK(program.confirmation == LaunchConfirmation::None && records(f.log).size() == f.launches);
     const auto raw = (f.root / (std::string("raw-") + static_cast<char>(0xff) + ".txt")).native();
     const auto strange = (f.root / "space café #?% ' $(touch CANARY).txt").native();
     const auto args = std::vector{Location::fromPath(raw), Location::fromPath(strange)};
@@ -257,7 +257,13 @@ namespace {
     TEST_CHECK(f.run(program)["token"].is_null());
     const auto link = f.root / "program-link";
     fs::create_symlink(file, link);
-    TEST_CHECK(f.run(prepareProgram(Location::fromPath(link.native()), {}))["argv"][0] == hex(link.native()));
+    const auto scriptLink = Location::fromPath(link.native());
+    TEST_CHECK(!prepareApplication(scriptLink, {}));
+    const auto script = prepareProgram(scriptLink, {});
+    TEST_CHECK(
+        script.confirmation == LaunchConfirmation::ProgramLink && script.command == fs::canonical(file).native()
+    );
+    TEST_CHECK(f.run(script)["argv"][0] == hex(link.native()));
     const auto helper = f.root / "bin/xdg-terminal-exec";
     write(helper, f.recorder, true);
     const auto terminal = f.run(program, args, true);
@@ -291,7 +297,7 @@ namespace {
     TEST_CHECK(::chmod(binary.c_str(), 0700) == 0);
     const auto location = Location::fromPath(binary.native());
     auto prepared = prepareApplication(location, {});
-    TEST_CHECK(prepared && !prepared->desktop && records(f.log).size() == f.launches);
+    TEST_CHECK(prepared && prepared->confirmation == LaunchConfirmation::None && records(f.log).size() == f.launches);
     g_setenv("NF_EXEC_BINARY_FIXTURE", "1", true);
     const auto argument = Location::fromPath((f.root / "literal ' % 日本語.txt").native());
     const auto launched = f.run(*prepared, {argument}, false, "binary-open-token");
@@ -303,7 +309,15 @@ namespace {
     const auto link = f.root / "binary-link";
     fs::create_symlink(binary.filename(), link);
     prepared = prepareApplication(Location::fromPath(link.native()), {});
-    TEST_CHECK(prepared && f.run(*prepared)["argv"][0] == hex(link.native()));
+    TEST_CHECK(prepared && prepared->confirmation == LaunchConfirmation::ProgramLink);
+    TEST_CHECK(prepared->name == "binary-link" && prepared->command == fs::canonical(binary).native());
+    const auto indirect = f.root / "indirect";
+    fs::create_symlink(link.filename(), indirect);
+    const auto chained = prepareApplication(Location::fromPath(indirect.native()), {});
+    TEST_CHECK(chained && chained->confirmation == LaunchConfirmation::ProgramLink);
+    TEST_CHECK(chained->name == "indirect" && chained->command == prepared->command);
+    TEST_CHECK(records(f.log).size() == f.launches);
+    TEST_CHECK(f.run(*prepared)["argv"][0] == hex(link.native()));
     fs::remove(link);
     fs::create_symlink("missing-target", link);
     fails(FileErrorKind::Changed, [&] { f.run(*prepared); });
@@ -385,7 +399,7 @@ namespace {
     };
     const auto prefix = "Exec=" + f.python + " " + worker.native();
     auto program = desktop(prefix + " %U\nPath=" + *f.cwd.nativePath() + "\n");
-    TEST_CHECK(program.desktop && program.name == "Literal <launcher>");
+    TEST_CHECK(program.confirmation == LaunchConfirmation::DesktopEntry && program.name == "Literal <launcher>");
     const auto raw = Location::fromPath((f.root / (std::string("raw-") + static_cast<char>(0xff))).native());
     const auto remote = Location::fromUri("davs://example.invalid/files/caf%C3%A9%20%23.txt");
     auto record = f.run(program, {raw, remote}, false, "desktop-token");

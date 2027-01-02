@@ -61,7 +61,7 @@ void ProgramController::open(const luciole::ActionRequest& request, std::functio
         if (!result) {
           m_page.actionError(result.error().message);
         } else if (*result) {
-          launch(request, std::move(**result), false, false);
+          launchOrConfirm(request, std::move(**result), false);
         } else {
           openDocument();
         }
@@ -89,35 +89,38 @@ void ProgramController::run(const luciole::ActionRequest& request, bool terminal
         }
         if (!result) {
           m_page.actionError(result.error().message);
-        } else if (result->desktop) {
-          confirm(request, std::move(*result));
         } else {
-          launch(request, std::move(*result), terminal, false);
+          launchOrConfirm(request, std::move(*result), terminal);
         }
       }
   );
 }
 
-void ProgramController::confirm(const luciole::ActionRequest& request, luciole::PreparedProgram program) {
+void ProgramController::launchOrConfirm(
+    const luciole::ActionRequest& request, luciole::PreparedProgram program, bool terminal
+) {
+  if (program.confirmation == luciole::LaunchConfirmation::None) {
+    launch(request, std::move(program), terminal, false);
+    return;
+  }
+  const bool link = program.confirmation == luciole::LaunchConfirmation::ProgramLink;
+  const auto title = link ? i18n::tr("launch.confirm.link-title") : i18n::tr("launch.confirm.title");
   auto root = ui::column({.align = FlexAlign::Stretch});
   luciole::applyDialogStyle(*root);
-  root->addChild(luciole::dialogHeader(i18n::tr("launch.confirm.title"), "player-play", [this] {
-    m_page.popups().dismiss();
-  }));
+  root->addChild(luciole::dialogHeader(title, "player-play", [this] { m_page.popups().dismiss(); }));
   const auto text = [&](const std::string& value, int lines) {
     root->addChild(ui::label({.text = value, .maxLines = lines, .configure = [](Label& label) {
                                 label.setUseMarkup(false);
                               }}));
   };
-  text(program.name, 2);
-  auto command = ui::scrollView(
-      {.fillWidth = true, .height = std::clamp(static_cast<float>(m_page.surface().height()) - 320.0F, 60.0F, 120.0F)}
-  );
+  text(link ? i18n::tr("launch.confirm.link-name", "name", program.name) : program.name, 2);
+  auto command = ui::scrollView({.fillWidth = true});
+  command->setMaxHeight(std::clamp(static_cast<float>(m_page.surface().height()) - 320.0F, 60.0F, 120.0F));
   command->content()->addChild(ui::label({.text = program.command, .maxLines = 0, .configure = [](Label& label) {
                                             label.setUseMarkup(false);
                                           }}));
   root->addChild(std::move(command));
-  text(i18n::tr("launch.confirm.hint"), 3);
+  text(link ? i18n::tr("launch.confirm.link-hint") : i18n::tr("launch.confirm.hint"), 3);
   auto buttons = ui::row({.justify = FlexJustify::End, .gap = Style::spaceSm});
   auto cancel = ui::button({.text = i18n::tr("common.cancel"), .variant = ButtonVariant::Default, .onClick = [this] {
                               m_page.popups().dismiss();
@@ -128,12 +131,13 @@ void ProgramController::confirm(const luciole::ActionRequest& request, luciole::
       ui::button(
           {.text = i18n::tr("launch.confirm.launch-once"),
            .variant = ButtonVariant::Primary,
-           .onClick = [this, capturedRequest = request, program = std::move(program)] mutable {
+           .onClick = [this, capturedRequest = request, program = std::move(program),
+                       inTerminal = link && terminal] mutable {
              auto captured = std::move(capturedRequest);
              auto selected = std::move(program);
              m_page.popups().dismiss();
              if (current(captured)) {
-               launch(captured, std::move(selected), false, false);
+               launch(captured, std::move(selected), inTerminal, false);
              }
            }}
       )

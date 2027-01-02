@@ -24,7 +24,7 @@ public:
   bool busy() const { return m_pending != 0; }
 
 private:
-  void confirm(const luciole::ActionRequest& request, luciole::PreparedProgram program);
+  void launchOrConfirm(const luciole::ActionRequest& request, luciole::PreparedProgram program, bool terminal);
   void launch(const luciole::ActionRequest& request, luciole::PreparedProgram program, bool terminal, bool script);
   void showScripts(const luciole::ActionRequest& request, luciole::ScriptListing listing, bool loading);
   void openScriptsFolder(const luciole::ActionRequest& request);

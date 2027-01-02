@@ -11,9 +11,10 @@
 
 namespace luciole {
   struct ProgramData;
+  enum class LaunchConfirmation { None, ProgramLink, DesktopEntry };
   struct PreparedProgram {
     std::string name, command;
-    bool desktop = false;
+    LaunchConfirmation confirmation = LaunchConfirmation::None;
     std::shared_ptr<const ProgramData> data;
   };
   struct ScriptListing {

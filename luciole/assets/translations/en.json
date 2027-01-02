@@ -1076,6 +1076,9 @@
     "confirm": {
       "hint": "Run this command only if you trust this launcher. Permission applies to this launch only.",
       "launch-once": "Launch Once",
+      "link-hint": "This program may run code from the link’s folder. Only continue if you trust both the program and the folder.",
+      "link-name": "“{name}” points to",
+      "link-title": "Run linked program?",
       "title": "Run application launcher?"
     },
     "desktop-entry": {
@@ -1106,7 +1109,8 @@
       "not-runnable": "This file is not an ELF program or a script with an interpreter line.",
       "start-failed": "Could not start the program.",
       "started": "Program started.",
-      "target-changed": "The program target changed. Select it again before running it."
+      "target-changed": "The program target changed. Select it again before running it.",
+      "unknown-target": "Luciole couldn’t identify the program this link points to."
     },
     "scripts": {
       "argument-limit": "The selected paths exceed the script argument limit.",

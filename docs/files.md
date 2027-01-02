@@ -26,6 +26,8 @@ Choose **Downloads** in the sidebar. Double-click a folder to go inside it. Each
 
 Double-click a file to open it in its usual app. To choose another app, right-click the file and select **Open With**. To look inside a file first, select it and press **Space** for a [preview](file-preview.md).
 
+When a link would start a program, Luciole shows you the program’s path. Choose **Launch Once** only if you trust the program and the folder containing the link. Some programs run code from that folder.
+
 If you already have the address of a file or folder, press **Ctrl + L**, paste it and press **Enter**. For a file, Luciole opens its folder and selects it.
 
 ## Where to go next

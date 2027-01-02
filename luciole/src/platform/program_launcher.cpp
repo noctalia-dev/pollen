@@ -156,8 +156,9 @@ luciole::PreparedProgram luciole::prepareProgram(const Location& location, const
       location, std::move(fd), target, stamp, GioPtr<GDesktopAppInfo>{}, std::nullopt, std::nullopt
   );
   const auto name = location.basename().value_or("");
-  PreparedProgram result{filenameDisplayText(name), filenameDisplayText(path), name.ends_with(".desktop"), data};
-  if (result.desktop) {
+  PreparedProgram result{filenameDisplayText(name), filenameDisplayText(path), LaunchConfirmation::None, data};
+  if (name.ends_with(".desktop")) {
+    result.confirmation = LaunchConfirmation::DesktopEntry;
     loadDesktop(result, *data);
   } else {
     if (::access(path.c_str(), X_OK) != 0) {
@@ -169,6 +170,17 @@ luciole::PreparedProgram luciole::prepareProgram(const Location& location, const
         || (std::memcmp(header.data(), "#!", 2) != 0
             && (count != 4 || std::memcmp(header.data(), "\177ELF", 4) != 0))) {
       throwFileError(FileErrorKind::Unsupported, i18n::tr("launch.program.not-runnable"));
+    }
+    if (S_ISLNK(stamp.st_mode)) {
+      // Show the program we inspected, even for a chain of relative links (testApplicationOpening).
+      std::error_code error;
+      const auto resolved =
+          std::filesystem::read_symlink("/proc/self/fd/" + std::to_string(data->descriptor.get()), error);
+      if (error || !resolved.is_absolute()) {
+        throwFileError(FileErrorKind::Unavailable, i18n::tr("launch.program.unknown-target"));
+      }
+      result.confirmation = LaunchConfirmation::ProgramLink;
+      result.command = filenameDisplayText(resolved.native());
     }
   }
   validate(*data, token);
@@ -325,7 +337,7 @@ luciole::ScriptListing luciole::listScripts(const CancelToken& token) {
       try {
         auto program = prepareProgram(Location::fromPath(entry.path().native()), token);
         const auto& target = program.data->stamp;
-        if (program.desktop
+        if (program.confirmation == LaunchConfirmation::DesktopEntry
             || (target.st_uid != geteuid() && target.st_uid != 0)
             || (target.st_mode & (S_IWGRP | S_IWOTH)) != 0) {
           continue;
