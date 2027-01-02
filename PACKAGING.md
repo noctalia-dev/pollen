@@ -38,6 +38,7 @@ meson install -C build-release --no-rebuild --tags umbriel --destdir "$PWD/build
 meson install -C build-release --no-rebuild --tags xdg-desktop-portal-umbriel --destdir "$PWD/build-release/pkg/portal"
 meson install -C build-release --no-rebuild --tags pollen-toolkit --destdir "$PWD/build-release/pkg/toolkit"
 meson install -C build-release --no-rebuild --tags pollen-calc --destdir "$PWD/build-release/pkg/calculator"
+meson install -C build-release --no-rebuild --tags pinentry-pollen --destdir "$PWD/build-release/pkg/pinentry"
 meson install -C build-release --no-rebuild --tags luciole --destdir "$PWD/build-release/pkg/luciole"
 meson install -C build-release --no-rebuild --tags pollen-settings --destdir "$PWD/build-release/pkg/settings"
 meson install -C build-release --no-rebuild --tags pollen-desktop --destdir "$PWD/build-release/pkg/desktop"
@@ -86,7 +87,9 @@ configuration and effects together. Use `-Dumbriel_init=systemd`, `dinit`, `all`
 (the default) or `none` to select standalone services. Leave them disabled at install time.
 
 Ship `xdg-desktop-portal-umbriel` with its activation files, `umbriel.portal`,
-`umbriel-portals.conf` and both helpers. Require the matching toolkit,
+`umbriel-portals.conf`, `umbriel-share-picker`, `umbriel-global-shortcuts-editor`
+and the [portal license](portal/LICENSE). The backend and share picker go in
+`libexecdir`, the shortcuts editor in `bindir`. Require the matching toolkit,
 xdg-desktop-portal and PipeWire. Umbriel depends on this package, so don't depend on Umbriel in return. The backend needs sdbus-c++ 2.0 or newer.
 For a standalone backend with a custom chooser, `-Dportal_picker=false` omits
 both the share picker and the shortcuts editor and removes the toolkit dependency.
@@ -94,13 +97,10 @@ Keep the helpers enabled for the Pollen session.
 
 ## Pinentry
 
-Ship `pinentry-pollen` separately as an optional GnuPG prompt. Meson builds it
+For split packages, ship `pinentry-pollen` and its translations together as
+an optional GnuPG prompt. Meson builds it
 when the libassuan and libgpg-error development files are present. Use
 `-Dpinentry=enabled` to require it or `-Dpinentry=disabled` to skip it.
-
-```sh
-meson install -C build-release --no-rebuild --tags pinentry-pollen --destdir "$PWD/build-release/pkg/pinentry"
-```
 
 Leave the choice of [GnuPG prompt](docs/session.md#respond-to-gnupg-prompts)
 to the user. The default build requires Wayland with layer shell. To support
@@ -108,6 +108,13 @@ terminal-only sessions, set `-Dpinentry_terminal=/usr/bin/pinentry-curses`
 to the absolute path of a trusted terminal Pinentry and depend on its package.
 Pollen chooses the prompt at startup. Cancelling a graphical prompt or losing
 the Wayland connection never starts a second prompt.
+
+## Calculator
+
+Ship `pollen-calc` with its translations and `dev.noctalia.Pollen.Calculator.desktop`.
+The launcher's private `libpollen-calc.so` belongs to `pollen-desktop`, not
+`pollen-calc`. Setting `-Dcalculator=disabled` omits the standalone app but
+leaves launcher calculations available. Desktop still needs libqalculate.
 
 ## Luciole
 
