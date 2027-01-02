@@ -27,7 +27,7 @@ namespace greeter::pam {
     if (fd < 0) {
       return kind == Kind::Info || kind == Kind::Error ? PAM_SUCCESS : PAM_CONV_ERR;
     }
-    if (mode == Mode::Fingerprint) {
+    if (mode == Mode::Scan) {
       // Only the foreground conversation may consume answers, even for a misconfigured scan service.
       if (kind != Kind::Info && kind != Kind::Error) {
         return PAM_CONV_ERR;

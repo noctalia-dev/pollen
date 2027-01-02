@@ -1,4 +1,5 @@
 #include "appearance.h"
+#include "auth/attempt.h"
 #include "auth/pam_client.h"
 #include "core/application_identity.h"
 #include "core/deferred_call.h"
@@ -200,10 +201,11 @@ namespace greeter {
           if (!active()) {
             return;
           }
-          // Movement on either display can wake the shared question. Only the
-          // focused display receives input for its controls.
-          if (event.type == PointerEvent::Type::Enter || event.type == PointerEvent::Type::Motion) {
-            m_prompt->pointerMoved();
+          // Movement on either display can wake the shared question. Enter
+          // also arrives when the lock surface first maps, without user input.
+          if (event.type == PointerEvent::Type::Motion
+              || (event.type == PointerEvent::Type::Axis && event.axisValue != 0)) {
+            m_prompt->wake();
           }
           if (event.surface == m_prompt->surface()->wlSurface()) {
             m_prompt->surface()->resumeIfStalled();
@@ -449,6 +451,7 @@ namespace greeter {
       // waiting for desktop IPC. A late reply can still update the mapped surfaces.
       const auto imageDeadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(180);
       using State = SessionLock::State;
+      pam::AttemptClock sleepClock;
       std::vector<pollfd> fds;
       for (;;) {
         if (wl_display_dispatch_pending(display) < 0 || graphicsLost) {
@@ -542,6 +545,11 @@ namespace greeter {
         if (fds[1].revents || (fds[0].revents & (POLLHUP | POLLERR | POLLNVAL))) {
           wl_display_cancel_read(display);
           return EXIT_FAILURE;
+        }
+        // Retire pre-suspend attempts before handling wake input. Escape in
+        // this batch can still cancel the restart before any reader opens.
+        if (prompt && mode == Mode::Lock && sleepClock.consumeResume()) {
+          prompt->resume();
         }
         if (fds[0].revents & POLLIN) {
           if (wl_display_read_events(display) < 0 || wl_display_dispatch_pending(display) < 0) {

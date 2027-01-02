@@ -12,21 +12,20 @@
 namespace {
   using namespace greeter::pam;
 
-  bool authenticate(bool fingerprint) {
+  bool authenticate(const char* scanService) {
     const uid_t uid = ::getuid();
     const std::string owner = greeter::sessionUser();
     if (owner.empty()) {
       return false;
     }
-    if (fingerprint
-        && (!installed(kUnlockFingerprint)
-            || ::access((std::string(kPolicyDir) + "/" + kUnlockFingerprint).c_str(), R_OK) != 0)) {
+    if (scanService
+        && (!installed(scanService) || ::access((std::string(kPolicyDir) + "/" + scanService).c_str(), R_OK) != 0)) {
       return false;
     }
     SessionConversation channel{
-        kSocket, fingerprint ? SessionConversation::Mode::Fingerprint : SessionConversation::Mode::Interactive
+        kSocket, scanService ? SessionConversation::Mode::Scan : SessionConversation::Mode::Interactive
     };
-    if (!fingerprint) {
+    if (!scanService) {
       // Wait for an abandoned helper to finish, including PAM's failure delay.
       // The kernel drops the lock when its owner exits.
       struct flock lock{};
@@ -40,7 +39,7 @@ namespace {
     }
     const auto conversation = channel.callback();
     pam_handle_t* handle = nullptr;
-    if (::pam_start(fingerprint ? kUnlockFingerprint : POLLEN_PAM_SERVICE, owner.c_str(), &conversation, &handle)
+    if (::pam_start(scanService ? scanService : POLLEN_PAM_SERVICE, owner.c_str(), &conversation, &handle)
         != PAM_SUCCESS) {
       return false;
     }
@@ -67,10 +66,16 @@ namespace {
 
 int main(int argc, char* argv[]) {
   using namespace greeter::pam;
-  const bool fingerprint = argc == 2 && std::string_view(argv[1]) == kScanOption;
-  if ((argc != 1 && !fingerprint)
-      || ::fcntl(kSocket, F_SETFD, FD_CLOEXEC) < 0
-      || (!fingerprint && ::fcntl(kLock, F_SETFD, FD_CLOEXEC) < 0)
+  const char* scanService = nullptr;
+  if (argc == 2 && std::string_view(argv[1]) == kFingerprintOption) {
+    scanService = kUnlockFingerprint;
+  } else if (argc == 2 && std::string_view(argv[1]) == kFaceOption) {
+    scanService = kUnlockFace;
+  } else if (argc != 1) {
+    return EXIT_FAILURE;
+  }
+  if (::fcntl(kSocket, F_SETFD, FD_CLOEXEC) < 0
+      || ::fcntl(kLock, F_SETFD, FD_CLOEXEC) < 0
       || ::prctl(PR_SET_DUMPABLE, 0) != 0
       || ::prctl(PR_SET_PDEATHSIG, SIGKILL) != 0) {
     return EXIT_FAILURE;
@@ -82,6 +87,6 @@ int main(int argc, char* argv[]) {
       || peer.uid != ::getuid()) {
     return EXIT_FAILURE;
   }
-  const bool success = authenticate(fingerprint) && awaitingPeer(kSocket);
+  const bool success = authenticate(scanService) && awaitingPeer(kSocket);
   return sendFrame(kSocket, Kind::Result, success ? kSuccess : kFailure) && success ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -2,6 +2,7 @@
 
 #include "auth/pam_protocol.h"
 
+#include <algorithm>
 #include <csignal>
 #include <cstdlib>
 #include <fcntl.h>
@@ -35,7 +36,7 @@ namespace greeter {
       return lock;
     }
 
-    pid_t launchHelper(int fd, bool fingerprint) {
+    pid_t launchHelper(int fd, const char* option) {
       std::error_code error;
       auto path = std::filesystem::read_symlink("/proc/self/exe", error);
       if (error || !path.is_absolute()) {
@@ -43,7 +44,7 @@ namespace greeter {
       }
       char name[] = POLLEN_PAM_HELPER;
       path.replace_filename(name);
-      char* args[]{name, fingerprint ? const_cast<char*>(pam::kScanOption) : nullptr, nullptr};
+      char* args[]{name, const_cast<char*>(option), nullptr};
       char* env[]{nullptr};
       posix_spawn_file_actions_t files;
       if (::posix_spawn_file_actions_init(&files) != 0) {
@@ -84,33 +85,40 @@ namespace greeter {
   PamClient::PamClient(Conversation conversation)
       : m_conversation(std::move(conversation)), m_primary([this](Message kind, std::string_view text) {
           if (kind == Message::Expired || kind == Message::Failed || kind == Message::Success) {
-            m_scan.cancel();
-            closeTerminal();
+            cancel();
           }
           m_conversation(kind, text);
         }),
-        m_scan([this](Message kind, std::string_view text) {
-          if (kind == Message::Success) {
-            m_primary.cancel();
-            closeTerminal();
-            m_conversation(kind, {});
-          } else if (kind == Message::ScanInfo || kind == Message::ScanError) {
-            m_conversation(kind, text);
-          } else {
-            m_scan.cancel();
-            m_conversation(Message::ScanInfo, {});
-          }
-        }) {}
+        m_fingerprint([this](Message kind, std::string_view text) { scanMessage(m_fingerprint, kind, text); }),
+        m_face([this](Message kind, std::string_view text) { scanMessage(m_face, kind, text); }) {}
 
   PamClient::~PamClient() { cancel(); }
 
+  void PamClient::scanMessage(Channel& scan, Message kind, std::string_view text) {
+    if (kind == Message::Success) {
+      cancel();
+      return m_conversation(kind, {});
+    }
+    // Each reader owns only its status line. A rejected or unavailable scan
+    // leaves the other reader and the interactive conversation alone.
+    if (kind != Message::ScanInfo && kind != Message::ScanError) {
+      scan.cancel();
+      kind = Message::ScanInfo;
+      text = {};
+    }
+    if (&scan == &m_face) {
+      kind = kind == Message::ScanError ? Message::FaceError : Message::FaceInfo;
+    }
+    m_conversation(kind, text);
+  }
+
   bool PamClient::start(bool fingerprint) {
-    if (!m_primary.start(false)) {
+    if (!m_primary.start()) {
       return false;
     }
     m_clock = {};
     // The manager watches its own VT at login. For unlock, observe the kernel's VT
-    // notification even if focus is unchanged while a reader is verifying a finger.
+    // notification even if focus is unchanged during a scan.
     m_terminal = ::open(pam::kActiveTerminal, O_RDONLY | O_CLOEXEC);
     if (m_terminal >= 0) {
       char name[32];
@@ -122,11 +130,20 @@ namespace greeter {
         return false;
       }
     }
-    if (fingerprint && !m_scan.start(true)) {
+    m_faceArmed = true;
+    if (fingerprint && !m_fingerprint.start(pam::kFingerprintOption)) {
       // The interactive helper remains available if the reader cannot start.
       m_conversation(Message::ScanInfo, {});
     }
     return true;
+  }
+
+  bool PamClient::startFace() {
+    // One scan per unlock attempt, even if the pointer keeps moving after rejection (greeter-auth).
+    return std::exchange(m_faceArmed, false)
+        && m_clock.awake()
+        && m_primary.pollTimeoutMs() > 0
+        && m_face.start(pam::kFaceOption);
   }
 
   const char* PamClient::loginSocket() {
@@ -142,6 +159,7 @@ namespace greeter {
   void PamClient::activity() { m_primary.activity(); }
 
   bool PamClient::answer(std::string_view value) {
+    m_faceArmed = false;
     if (m_clock.awake() && m_primary.answer(value)) {
       return true;
     }
@@ -156,31 +174,36 @@ namespace greeter {
   }
 
   void PamClient::cancel() {
+    m_faceArmed = false;
     closeTerminal();
     m_primary.cancel();
-    m_scan.cancel();
+    m_fingerprint.cancel();
+    m_face.cancel();
   }
 
   int PamClient::pollTimeoutMs() const {
-    const auto primary = m_primary.pollTimeoutMs();
-    const auto scan = m_scan.pollTimeoutMs();
-    return scan < 0 || primary < scan ? primary : scan;
+    auto timeout = m_primary.pollTimeoutMs();
+    for (const auto* scan : {&m_fingerprint, &m_face}) {
+      if (scan->running()) {
+        timeout = std::min(timeout, scan->pollTimeoutMs());
+      }
+    }
+    return timeout;
   }
 
   void PamClient::doAddPollFds(std::vector<pollfd>& fds) {
     if (m_terminal >= 0) {
       fds.push_back({.fd = m_terminal, .events = POLLPRI});
     }
-    m_primary.addPollFds(fds);
-    m_scan.addPollFds(fds);
-    // Last, so that the positions dispatch() relies on do not move.
+    for (auto* channel : {&m_primary, &m_fingerprint, &m_face}) {
+      channel->addPollFds(fds);
+    }
+    // Only the interactive helper accepts answers and can outlive cancellation.
     m_primary.addRetiredFds(fds);
-    m_scan.addRetiredFds(fds);
   }
 
   void PamClient::dispatch(const std::vector<pollfd>& fds, std::size_t startIdx) {
     m_primary.reapRetired();
-    m_scan.reapRetired();
     const bool switched = m_terminal >= 0 && startIdx < fds.size() && fds[startIdx].revents != 0;
     if (m_primary.pollTimeoutMs() >= 0 && (switched || !m_clock.awake())) {
       const auto result = m_primary.unlockQuestion() ? Message::Expired : Message::Failed;
@@ -190,8 +213,11 @@ namespace greeter {
     if (m_terminal >= 0) {
       ++startIdx;
     }
-    m_primary.dispatch(fds, startIdx);
-    m_scan.dispatch(fds, startIdx + 1);
+    for (auto* channel : {&m_primary, &m_fingerprint, &m_face}) {
+      if (channel->running()) {
+        channel->dispatch(fds, startIdx++);
+      }
+    }
   }
 
   PamClient::Channel::Channel(Conversation conversation) : m_conversation(std::move(conversation)) {}
@@ -219,7 +245,7 @@ namespace greeter {
     });
   }
 
-  bool PamClient::Channel::start(bool fingerprint) {
+  bool PamClient::Channel::start(const char* option) {
     int sockets[2];
     if (m_socket >= 0 || ::socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sockets) < 0) {
       return false;
@@ -227,7 +253,7 @@ namespace greeter {
     m_socket = sockets[0];
     const int enabled = 1;
     if (::setsockopt(m_socket, SOL_SOCKET, SO_PASSCRED, &enabled, sizeof(enabled)) == 0) {
-      m_child = launchHelper(sockets[1], fingerprint);
+      m_child = launchHelper(sockets[1], option);
     }
     ::close(sockets[1]);
     const auto now = bootMs();

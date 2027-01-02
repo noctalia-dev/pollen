@@ -18,6 +18,7 @@ namespace greeter {
     PamClient& operator=(const PamClient&) = delete;
 
     bool start(bool fingerprint = false);
+    bool startFace();
     static const char* loginSocket();
     bool login(std::string_view username, std::string_view session);
     bool starting() const { return m_primary.starting(); }
@@ -35,7 +36,8 @@ namespace greeter {
     public:
       explicit Channel(Conversation conversation);
       ~Channel();
-      bool start(bool fingerprint);
+      bool start(const char* option = nullptr);
+      bool running() const { return m_socket >= 0; }
       bool login(std::string_view username, std::string_view session);
       bool starting() const { return m_state == State::Starting && m_socket >= 0; }
       bool unlockQuestion() const { return m_child > 0 && m_state == State::Question; }
@@ -72,9 +74,12 @@ namespace greeter {
 
     Conversation m_conversation;
     Channel m_primary;
-    Channel m_scan;
+    Channel m_fingerprint;
+    Channel m_face;
+    bool m_faceArmed = false;
     pam::AttemptClock m_clock;
     int m_terminal = -1;
     void closeTerminal();
+    void scanMessage(Channel& scan, Message kind, std::string_view text);
   };
 } // namespace greeter

@@ -132,6 +132,11 @@ extern "C" int pam_sm_authenticate(pam_handle_t* pamh, int flags, int argc, cons
     return PAM_CONV_ERR;
   }
   std::free(reply);
+  if (mode == "scanning") {
+    // Let another method finish or cancel while this reader is busy.
+    ::pause();
+    return PAM_AUTH_ERR;
+  }
   if (mode == "deny") {
     return PAM_AUTH_ERR;
   }

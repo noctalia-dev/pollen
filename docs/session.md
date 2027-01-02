@@ -32,9 +32,15 @@ If you switch to a text console while signing in with Pollen’s login manager, 
 
 ### Use a fingerprint
 
-If your administrator allows either a password or a fingerprint, you can scan your finger while the password field is open. If a scan fails, keep typing. **Cancel** or **Esc** stops both attempts.
+If your administrator allows either a password or a fingerprint, you can scan your finger while the password field is open. If a scan fails, keep typing. **Cancel** or **Esc** stops all attempts.
 
 Some computers require both methods. Follow each prompt in order. If you sign in with a fingerprint alone, your keyring may still ask for its password.
+
+### Unlock with your face
+
+If your administrator has enabled face unlock, Pollen waits until the display wakes, the computer resumes or you use the keyboard or pointer on the lock screen. Look at the camera to unlock without pressing **Enter**.
+
+You can keep typing your password or use a fingerprint while the camera scans. If the scan fails, your typing stays in place. To scan again, press **Esc** and choose **Unlock**. Face unlock only applies to a session you’ve already signed in to.
 
 ### First sign-in
 

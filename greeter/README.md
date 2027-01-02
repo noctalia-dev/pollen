@@ -161,18 +161,21 @@ stat -c '%U:%G %a %n' /etc/pollen-greeter /etc/pollen-greeter/config.toml
 
 At startup, `pollen-login` logs an error and exits before taking the VT if the file fails these checks, exceeds 64 KiB, contains invalid TOML or has invalid `[greeter]` options. It also checks that the account exists. Correct the problem from a recovery console. To apply an account change, reboot or log out before restarting the manager. Stopping it ends the session it started.
 
-## Fingerprint authentication
+## Fingerprint and face authentication
 
-If a fingerprint may replace a password, administrators can install either of these independent PAM services. Pollen installs neither by default.
+Administrators can enable each of these PAM services independently when the scan alone may authorize access. Pollen installs none of them by default.
 
 | Service under `/etc/pam.d/` | When it runs |
 | --- | --- |
 | `pollen-login-fingerprint` | On account selection in `pollen-login`. For **Other user**, enter the username first. |
 | `pollen-unlock-fingerprint` | On the lock screen for the signed-in user. |
+| `pollen-unlock-face` | Once per unlock attempt, after display wake, resume or the first interaction with the lock screen. |
 
-Use the distribution’s fingerprint module and account checks. The login service must also support credential and session setup. The unlock service runs without elevated privileges. Use root-owned files with no group or other write access. The greeter needs to see these files and the unlock helper needs to read its policy.
+Use the distribution’s biometric module and account checks. The login service must also support credential and session setup. Unlock helpers run as the signed-in user, so choose a module that supports unprivileged clients. Use root-owned files with no group or other write access. The greeter needs to see these files and the unlock helper needs to read its policy.
 
-Each service is a complete alternative to the interactive policy. The first successful transaction that passes account checks can proceed. The scan service cannot ask for typed answers. Keep mandatory combinations such as fingerprint followed by password in the interactive policy alone. Check which modules start automatically before enabling a camera or a second reader in that policy.
+Each service is a complete alternative to the interactive policy. The first successful transaction that passes account checks can proceed. Scan services cannot ask for typed answers. Keep mandatory combinations such as fingerprint followed by password in the interactive policy alone.
+
+To keep the camera off when the screen first locks, configure the face module only in `pollen-unlock-face`. Check the interactive unlock policy and its includes for modules that start the camera immediately. Face unlock is independent of the policies for sign-in and Polkit.
 
 ## Customize the login screen
 

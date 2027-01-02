@@ -8,6 +8,7 @@ namespace greeter::pam {
   inline constexpr auto kPolicyDir = "/etc/pam.d";
   inline constexpr auto kLoginFingerprint = "pollen-login-fingerprint";
   inline constexpr auto kUnlockFingerprint = "pollen-unlock-fingerprint";
+  inline constexpr auto kUnlockFace = "pollen-unlock-face";
 
   // Only an explicit system service opts into a separate authentication path.
   inline bool installed(const char* service, const char* directory = kPolicyDir, uid_t owner = 0) {

@@ -1,5 +1,6 @@
 #include "auth/pam_client.h"
 #include "auth/pam_protocol.h"
+#include "auth/policy.h"
 #include "prompt/login_password.h"
 #include "tests/test_check.h"
 
@@ -9,10 +10,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
+#include <deque>
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
-#include <optional>
 #include <string>
 #include <sys/un.h>
 #include <sys/wait.h>
@@ -29,11 +30,8 @@ namespace {
   };
 
   struct Fixture {
-    std::optional<Event> event;
-    PamClient client{[this](Message kind, std::string_view text) {
-      TEST_CHECK(!event);
-      event.emplace(kind, std::string(text));
-    }};
+    std::deque<Event> events;
+    PamClient client{[this](Message kind, std::string_view text) { events.emplace_back(kind, std::string(text)); }};
 
     std::vector<pollfd> ready() {
       std::vector<pollfd> fds;
@@ -43,17 +41,23 @@ namespace {
       return fds;
     }
 
-    void expect(Message kind, std::string_view text = {}) {
-      while (!event) {
+    Event next() {
+      while (events.empty()) {
         client.dispatch(ready(), 0);
       }
-      TEST_CHECK(event->kind == kind);
-      TEST_CHECK(event->text == text);
-      event.reset();
+      auto event = events.front();
+      events.pop_front();
+      return event;
     }
 
-    void start(std::string_view mode) {
-      std::ofstream config("pollen-test");
+    void expect(Message kind, std::string_view text = {}) {
+      const auto event = next();
+      TEST_CHECK(event.kind == kind);
+      TEST_CHECK(event.text == text);
+    }
+
+    static void policy(const char* service, std::string_view mode) {
+      std::ofstream config(service);
       const auto module = (fs::current_path() / "test.so").string();
       config
           << "auth required "
@@ -68,8 +72,12 @@ namespace {
           << '\n';
       config.close();
       TEST_CHECK(config.good());
+    }
+
+    void start(std::string_view mode) {
+      policy("pollen-test", mode);
       TEST_CHECK(client.start());
-      TEST_CHECK(!event);
+      TEST_CHECK(events.empty());
       expect(Message::Info, mode);
     }
 
@@ -79,7 +87,7 @@ namespace {
       TEST_CHECK(fds.empty());
       TEST_CHECK(client.pollTimeoutMs() == -1);
       client.dispatch(fds, 0);
-      TEST_CHECK(!event);
+      TEST_CHECK(events.empty());
       siginfo_t info{};
       TEST_CHECK(::waitid(P_ALL, 0, &info, WEXITED | WNOHANG | WNOWAIT) == -1 && errno == ECHILD);
     }
@@ -91,7 +99,7 @@ namespace {
       for (client.addPollFds(fds); !fds.empty(); fds.clear(), client.addPollFds(fds)) {
         TEST_CHECK(::poll(fds.data(), fds.size(), 3000) > 0);
         client.dispatch(fds, 0);
-        TEST_CHECK(!event);
+        TEST_CHECK(events.empty());
       }
       idle();
     }
@@ -230,7 +238,7 @@ namespace {
       // Abandoned helpers come last.
       TEST_CHECK(::poll(&fds.back(), 1, 3000) > 0);
       f.client.dispatch(fds, 0);
-      TEST_CHECK(!f.event);
+      TEST_CHECK(f.events.empty());
     }
     siginfo_t info{};
     TEST_CHECK(::waitid(P_ALL, 0, &info, WEXITED | WNOHANG | WNOWAIT) == 0 && info.si_pid == 0);
@@ -246,7 +254,7 @@ namespace {
     f.client.activity();
     elapsed += 30;
     f.client.dispatch({}, 0);
-    TEST_CHECK(!f.event);
+    TEST_CHECK(f.events.empty());
     elapsed += 31;
     f.client.activity();
     f.client.dispatch({}, 0);
@@ -287,6 +295,117 @@ namespace {
     f.expect(Message::Failed);
     f.idle();
     f.batch("second", Message::Success);
+  }
+
+  void faceUnlock() {
+    Fixture f;
+    TEST_CHECK(!f.client.startFace());
+    const auto prompt = [&] {
+      f.start("batch");
+      f.expect(Message::Secret, "Password");
+      TEST_CHECK(f.client.startFace());
+      TEST_CHECK(!f.client.startFace());
+    };
+
+    // Missing or unsafe policies must never reach PAM's fallback service.
+    Fixture::policy("other", "permit");
+    prompt();
+    f.expect(Message::FaceInfo);
+    f.client.cancel();
+    Fixture::policy(pam::kUnlockFace, "permit");
+    TEST_CHECK(::chmod(pam::kUnlockFace, 0666) == 0);
+    prompt();
+    f.expect(Message::FaceInfo);
+    f.client.cancel();
+    TEST_CHECK(::chmod(pam::kUnlockFace, 0644) == 0);
+
+    // A scan cannot consume an answer, switch accounts or replace account checks.
+    for (const char* mode : {"deny", "batch", "account-deny", "identity", "crash", "success-crash"}) {
+      Fixture::policy(pam::kUnlockFace, mode);
+      prompt();
+      f.expect(Message::FaceInfo, mode);
+      f.expect(Message::FaceInfo);
+      TEST_CHECK(!f.client.startFace());
+      TEST_CHECK(f.client.answer("first"));
+      f.expect(Message::Error, "Use a new code");
+      f.expect(Message::Visible, "Device");
+      f.client.cancel();
+      f.settle();
+    }
+
+    Fixture::policy(pam::kUnlockFace, "permit");
+    prompt();
+    f.expect(Message::FaceInfo, "permit");
+    const auto queued = f.ready();
+    f.client.cancel();
+    f.client.dispatch(queued, 0);
+    f.idle();
+
+    // Typing extends the password question, never the reader's deadline.
+    prompt();
+    f.expect(Message::FaceInfo, "permit");
+    const auto late = f.ready();
+    elapsed += 45;
+    f.client.activity();
+    elapsed += 16;
+    f.client.dispatch(late, 0);
+    f.expect(Message::FaceInfo);
+    TEST_CHECK(!f.client.startFace());
+    TEST_CHECK(f.client.answer("first"));
+    f.expect(Message::Error, "Use a new code");
+    f.expect(Message::Visible, "Device");
+    f.client.cancel();
+    f.settle();
+
+    pam::AttemptClock clock;
+    prompt();
+    f.expect(Message::FaceInfo, "permit");
+    const auto beforeSleep = f.ready();
+    TEST_CHECK(!clock.consumeResume());
+    suspended += 1;
+    f.client.dispatch(beforeSleep, 0);
+    f.expect(Message::Expired);
+    TEST_CHECK(clock.consumeResume() && !clock.consumeResume());
+    f.idle();
+    prompt();
+    f.expect(Message::FaceInfo, "permit");
+    f.expect(Message::Success);
+    f.idle();
+  }
+
+  void parallelReaders() {
+    Fixture f;
+    Fixture::policy("pollen-test", "batch");
+    Fixture::policy(pam::kUnlockFingerprint, "scanning");
+    for (const char* mode : {"permit", "scanning"}) {
+      Fixture::policy(pam::kUnlockFace, mode);
+      TEST_CHECK(f.client.start(true));
+      // The reader and the interactive helper can post their prompts in either order.
+      bool password = false, fingerprint = false;
+      while (!password || !fingerprint) {
+        const auto event = f.next();
+        if (event.kind == Message::Secret) {
+          password = true;
+        } else if (event.kind == Message::ScanInfo) {
+          TEST_CHECK(event.text == "scanning");
+          fingerprint = true;
+        } else {
+          TEST_CHECK(event.kind == Message::Info && event.text == "batch");
+        }
+      }
+      TEST_CHECK(f.client.startFace());
+      f.expect(Message::FaceInfo, mode);
+      if (std::string_view(mode) == "scanning") {
+        TEST_CHECK(f.client.answer("first"));
+        f.expect(Message::Error, "Use a new code");
+        f.expect(Message::Visible, "Device");
+        TEST_CHECK(f.client.answer("key"));
+        f.expect(Message::Secret, "Code");
+        TEST_CHECK(f.client.answer("second"));
+      }
+      f.expect(Message::Success);
+      f.idle();
+    }
   }
 
   void noSecretOutput() {
@@ -391,6 +510,8 @@ int main(int argc, char** argv) {
   verificationLimit();
   abandonedHelper();
   inactivity();
+  faceUnlock();
+  parallelReaders();
   invalidAnswers();
   fs::current_path("/tmp");
   fs::remove_all(directory);

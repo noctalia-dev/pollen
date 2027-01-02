@@ -10,7 +10,8 @@
 
 namespace greeter::pam {
   inline constexpr auto kLoginSocket = "POLLEN_LOGIN_SOCKET";
-  inline constexpr char kScanOption[] = "--fingerprint";
+  inline constexpr char kFingerprintOption[] = "--fingerprint";
+  inline constexpr char kFaceOption[] = "--face";
   inline constexpr int kSocket = 3;
   // Shared by a greeter's password helpers so that only one verifies at a time.
   inline constexpr int kLock = 4;

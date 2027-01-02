@@ -12,6 +12,7 @@
     "unlock": "Unlock",
     "login": "Log in",
     "busy": "Checking…",
+    "face-scan": "Looking for your face…",
     "starting": "Starting session…",
     "retry": "Try again",
     "cancel": "Cancel",

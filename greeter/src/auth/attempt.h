@@ -20,10 +20,26 @@ namespace greeter::pam {
   public:
     bool awake() const {
       const auto now = sleepTime();
-      return m_start >= 0 && now >= 0 && now - m_start < 100;
+      return m_start >= 0 && now >= 0 && now - m_start < kResumeThresholdMs;
+    }
+
+    // Clock errors invalidate authentication, but must never trigger a camera scan.
+    bool consumeResume() {
+      if (m_start < 0 || awake()) {
+        return false;
+      }
+      // Recheck in case the process was descheduled between the clock reads.
+      const auto now = sleepTime();
+      if (now < 0 || now - m_start < kResumeThresholdMs) {
+        return false;
+      }
+      m_start = now;
+      return true;
     }
 
   private:
+    static constexpr std::int64_t kResumeThresholdMs = 100;
+
     static std::int64_t sleepTime() {
       timespec boot{}, running{};
       if (::clock_gettime(CLOCK_MONOTONIC, &running) != 0 || ::clock_gettime(CLOCK_BOOTTIME, &boot) != 0) {

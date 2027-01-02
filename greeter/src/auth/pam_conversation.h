@@ -5,7 +5,7 @@
 namespace greeter::pam {
   struct SessionConversation {
     int fd;
-    enum class Mode { Interactive, Fingerprint };
+    enum class Mode { Interactive, Scan };
     Mode mode = Mode::Interactive;
     bool failed = false;
     // Seconds a verification may take after an answer before SIGALRM ends the

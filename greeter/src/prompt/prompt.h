@@ -44,26 +44,28 @@ namespace greeter {
     PollSource& auth() { return m_auth; }
     std::uint64_t revision() const { return m_revision; }
     void updateActive(bool active);
+    void resume();
     void syncStart();
     bool complete() const { return m_stage == Stage::Done; }
     void addDisplay(LockSurface& surface);
     void removeDisplay(LockSurface& surface);
     void attach(LockSurface* surface);
     LockSurface* surface() const { return m_surface; }
-    void pointerMoved();
+    bool wake();
     void pointer(const PointerEvent& event);
     void keyboard(const KeyboardEvent& event);
     void indicators();
 
   private:
     enum class Stage { Ready, SubmittingPassword, Waiting, Question, Failed, Starting, Done };
-    enum class AutoStart { OnFocus, OnPointer, None };
+    enum class AutoStart { OnFocus, OnWake, OnInput, None };
     enum class Picker { None, Account, Session };
 
     struct Form {
       Flex* root = nullptr;
       Flex* form = nullptr;
       Label* scan = nullptr;
+      Label* face = nullptr;
       Label* notice = nullptr;
       Label* question = nullptr;
       Input* answer = nullptr;
@@ -105,6 +107,7 @@ namespace greeter {
     bool expirePassword();
     bool sendAnswer();
     void submit();
+    void startFace();
     void cancel();
 
     WaylandConnection& m_wayland;
@@ -119,6 +122,7 @@ namespace greeter {
     Stage m_stage = Stage::Ready;
     std::uint64_t m_revision = 0;
     const Mode m_mode;
+    const bool m_faceEnabled;
     PamClient m_auth;
     LoginPassword m_password;
 

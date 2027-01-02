@@ -122,7 +122,7 @@ if build_tests
     include_directories: _greeter_test_inc,
     dependencies: greeter_pam_dep,
     cpp_args: pollen_cpp_args + ['-DPOLLEN_PAM_SERVICE="pollen-test"'],
-    link_args: ['-Wl,--wrap=pam_start'],
+    link_args: ['-Wl,--wrap=pam_start,--wrap=stat,--wrap=stat64,--wrap=access'],
     build_by_default: false,
   )
   test('greeter-auth',

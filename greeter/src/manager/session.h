@@ -32,7 +32,7 @@ namespace greeter::manager {
     PamSession(Role role, int fd)
         : m_role(role), m_channel{
                             fd,
-                            role == Role::Fingerprint ? pam::SessionConversation::Mode::Fingerprint
+                            role == Role::Fingerprint ? pam::SessionConversation::Mode::Scan
                                                       : pam::SessionConversation::Mode::Interactive
                         } {}
     PamSession(const PamSession&) = delete;

@@ -166,9 +166,11 @@ depend
         attempt('77.00', '78.00', '1')
 
     def test_invalid_options(self):
+        self.meson('setup', 'build', '-Dpam_service=pollen-unlock-face', error='separate PAM service')
         for option, message in [('user=root', 'unprivileged'), ('group=root', 'unprivileged'),
                                 ('user=bad;name', 'simple account'), ('pam_service=../login', 'simple account'),
                                 ('user_pam_service=other', 'dedicated lowercase'),
+                                ('user_pam_service=pollen-unlock-face', 'dedicated lowercase'),
                                 ('user_pam_service=pollen-login-greeter', 'separate PAM'),
                                 ('umbriel=relative', 'absolute'), ('dependencies=bad;service', 'dependency')]:
             with self.subTest(option=option):
