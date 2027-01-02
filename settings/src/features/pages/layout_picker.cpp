@@ -41,7 +41,8 @@ namespace pollen {
              .minHeight = 161,
              .width = tileW}
         );
-        auto slot = ui::box({.styleRadius = Style::radiusLg, .width = tileW - 20, .height = 89});
+        // Redraw replaces every child, so the slot must own no internal decoration.
+        auto slot = ui::node({.width = tileW - 20, .height = 89});
         slot->addChild(layoutPreview(m_page.model, mode, slot->width(), slot->height()));
         m_previews.emplace_back(slot.get(), mode);
         tile->addChild(std::move(slot));

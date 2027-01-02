@@ -6,8 +6,8 @@
 #include <utility>
 #include <vector>
 
-class Box;
 class Flex;
+class Node;
 
 namespace pollen {
   class SettingControls;
@@ -25,6 +25,6 @@ namespace pollen {
   private:
     PageHost m_page;
     SettingControls& m_controls;
-    std::vector<std::pair<Box*, std::string>> m_previews;
+    std::vector<std::pair<Node*, std::string>> m_previews;
   };
 } // namespace pollen
