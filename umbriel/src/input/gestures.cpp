@@ -390,7 +390,13 @@ namespace umbriel {
       }
       const SwipeSlots& slots = *swipeSlots(config().input.touchpad.gestures, m_fingers);
       const SwipeDirection direction = swipeDirection(m_accumX, m_accumY);
+      const SwipeAction action = swipeAction(slots, direction);
       Overview& overview = m_targets.desktop.overview;
+      // A closing overview still owns its cards. Finish it before a new overview swipe picks its mode and
+      // starting progress from the desktop (overview/swipe_modes).
+      if (isOverviewSwipe(action) && overview.active() && !overview.interactive()) {
+        overview.forceClose();
+      }
       if (overview.active()) {
         if (overview.cardDrag().active()) {
           m_state = State::Idle;
@@ -398,7 +404,7 @@ namespace umbriel {
         }
         if (const auto raise = openOverviewDirection(slots, direction, overview.spread())) {
           beginOverviewGesture(*raise, false, event->time_msec);
-        } else if (swipeAction(slots, direction) == SwipeAction::Workspaces) {
+        } else if (action == SwipeAction::Workspaces) {
           const wlr_cursor* cursor = m_cursor.wlr();
           overview.navigation().begin(event->pointer, NavigationSource::Swipe, cursor->x, cursor->y);
           m_state = State::OverviewSelect;
@@ -411,13 +417,13 @@ namespace umbriel {
         }
         return;
       }
-      switch (swipeAction(slots, direction)) {
+      switch (action) {
       case SwipeAction::None:
         m_state = State::Idle;
         return;
       case SwipeAction::Overview:
       case SwipeAction::OverviewSpread:
-        beginOverviewGesture(direction, swipeAction(slots, direction) == SwipeAction::OverviewSpread, event->time_msec);
+        beginOverviewGesture(direction, action == SwipeAction::OverviewSpread, event->time_msec);
         return;
       case SwipeAction::Workspaces:
         break;

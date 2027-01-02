@@ -83,15 +83,16 @@ namespace umbriel {
         && slots.right == SwipeAction::None;
   }
 
+  inline bool isOverviewSwipe(SwipeAction action) {
+    return action == SwipeAction::Overview || action == SwipeAction::OverviewSpread;
+  }
+
   // With the overview open in the spread mode or not, the direction whose travel raises its progress, so travel the
   // other way closes it. The slots of the open mode win over those of the other mode; nullopt when no overview slot is
   // involved.
   inline std::optional<SwipeDirection>
   openOverviewDirection(const SwipeSlots& slots, SwipeDirection direction, bool spread) {
     const SwipeAction open = spread ? SwipeAction::OverviewSpread : SwipeAction::Overview;
-    const auto overview = [](SwipeAction action) {
-      return action == SwipeAction::Overview || action == SwipeAction::OverviewSpread;
-    };
     const SwipeDirection back = opposite(direction);
     if (swipeAction(slots, back) == open) {
       return back;
@@ -99,10 +100,10 @@ namespace umbriel {
     if (swipeAction(slots, direction) == open) {
       return direction;
     }
-    if (overview(swipeAction(slots, back))) {
+    if (isOverviewSwipe(swipeAction(slots, back))) {
       return back;
     }
-    if (overview(swipeAction(slots, direction))) {
+    if (isOverviewSwipe(swipeAction(slots, direction))) {
       return direction;
     }
     return std::nullopt;

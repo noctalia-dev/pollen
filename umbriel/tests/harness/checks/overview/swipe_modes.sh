@@ -69,6 +69,19 @@ sed -i 's/^enabled = false/enabled = true/' "$UMBRIEL_CONFIG"
 "$UMBRIEL" clock-freeze
 "$UMBRIEL" msg overview-open > /dev/null
 "$UMBRIEL" clock-advance 2000
+
+# A fresh swipe during the close opens the mode bound to its own direction.
+swipe 1
+"$UMBRIEL" clock-advance 40
+swipe 1
+"$UMBRIEL" clock-advance 2000
+expect "two fast down swipes from the workspace overview" "true spread"
+swipe -1
+"$UMBRIEL" clock-advance 40
+swipe -1
+"$UMBRIEL" clock-advance 2000
+expect "two fast up swipes from the spread" "true workspaces"
+
 "$UMBRIEL" swipe-test begin "$time" 4 > /dev/null
 "$UMBRIEL" swipe-test update $((time + 10)) 0 20 > /dev/null
 "$UMBRIEL" msg overview-close > /dev/null
