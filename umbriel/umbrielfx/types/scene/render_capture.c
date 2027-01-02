@@ -2,6 +2,7 @@
 
 #include "render/fx_renderer/effect.h"
 #include "render/fx_renderer/fx_renderer.h"
+#include "render/fx_renderer/pass/optimized_blur.h"
 #include "types/scene/background.h"
 #include "types/scene/blur_damage.h"
 #include "types/scene/effects.h"
@@ -113,7 +114,15 @@ static bool render_capture_scene(
     capture.has_optimized_blur_consumer = capture_blur.has_optimized_consumer;
     pass->has_blur = capture_blur.has_consumer;
     pass->skip_optimized_no_blur = !capture_blur.has_partial_optimized;
+    // The display's optimized blur may show excluded surfaces, so the capture blurs what it draws itself.
+    struct fx_optimized_blur_backup display_blur;
+    capture.private_optimized_blur = capture_blur.has_optimized_consumer
+        && capture_blur.has_optimized_marker
+        && fx_pass_begin_private_optimized_blur(pass, capture_blur.has_partial_optimized, &display_blur);
     render_workspace_scene(options, &capture);
+    if (capture.private_optimized_blur) {
+      fx_pass_end_private_optimized_blur(pass, &display_blur);
+    }
     pass->has_blur = prev_has_blur;
     pass->skip_optimized_no_blur = prev_skip_no_blur;
     list.failed = pass->animation_failed;

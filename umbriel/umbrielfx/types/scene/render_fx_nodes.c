@@ -10,6 +10,7 @@
 #include "types/scene/presentation.h"
 #include "types/scene/workspace_render.h"
 #include "types/wlr_scene.h"
+#include "umbrielfx/render/fx_renderer/fx_offscreen_buffers.h"
 #include "umbrielfx/render/pass.h"
 #include "umbrielfx/types/scene/blur.h"
 #include "umbrielfx/types/scene/border.h"
@@ -459,13 +460,30 @@ void render_optimized_blur_entry(
 ) {
   struct wlr_scene* scene = data->output->scene;
   struct fx_gles_render_pass* fx_pass = fx_get_render_pass(data->render_pass);
-  if (!data->has_optimized_blur_consumer || (data->capture_exclusion && data->effect_capture)) {
+  // Without a blur of its own, a capture must not write into the display's.
+  if (!data->has_optimized_blur_consumer
+      || (data->capture_exclusion && data->effect_capture && !data->private_optimized_blur)) {
     return;
   }
   struct wlr_scene_optimized_blur* scene_blur = wlr_scene_optimized_blur_from_node(entry->node);
   // Re-render the optimized blur buffer when needed. Retry rendering
   // until there's a visible blur_node. A stale cache waits for a dirty mark.
-  if (fx_pass->has_blur && is_scene_blur_enabled(&scene->blur_data) && scene_blur->dirty) {
+  // A capture leaves that mark alone and fills its own blur, whose leased buffer may hold old pixels, edge to edge.
+  // Only a marker of the whole output may do that: where outputs overlap, another one's covers just a part, and the
+  // last of several whole ones has the complete background below it.
+  struct wlr_box blur_box = *dst_box;
+  bool needed = scene_blur->dirty;
+  if (data->private_optimized_blur) {
+    const struct wlr_buffer* target = fx_pass->buffer->buffer;
+    // The marker's logical size is rounded down, so it can end short of the target by less than one logical pixel.
+    const int slack = (int)ceilf(data->scale);
+    needed = dst_box->x <= slack
+        && dst_box->y <= slack
+        && dst_box->x + dst_box->width >= target->width - slack
+        && dst_box->y + dst_box->height >= target->height - slack;
+    blur_box = (struct wlr_box){.width = target->width, .height = target->height};
+  }
+  if (fx_pass->has_blur && is_scene_blur_enabled(&scene->blur_data) && needed) {
     const float opacity = 1.0f;
     enum wl_output_transform transform = wlr_output_transform_invert(data->transform);
     transform = wlr_output_transform_compose(transform, data->transform);
@@ -476,16 +494,16 @@ void render_optimized_blur_entry(
                      .transform = transform,
                      .alpha = &opacity,
                      .blend_mode = WLR_RENDER_BLEND_MODE_NONE,
-                     .dst_box = *dst_box,
+                     .dst_box = blur_box,
                  },
-             .clip_box = dst_box,
+             .clip_box = &blur_box,
              .discard_transparent = false,
              .clipped_region = {0}},
         .blur_data = &scene->blur_data,
         .blur_strength = 1.0f,
     };
     bool result = fx_render_pass_add_optimized_blur(fx_pass, &blur_options);
-    if (result) {
+    if (result && !data->private_optimized_blur) {
       scene_blur->dirty = false;
     }
   }
@@ -730,7 +748,8 @@ void render_blur_entry(
       .mask_texture_count = mask_col.count,
       .unmasked_box = unmasked_box,
       .mask_pass_region = pixman_region32_not_empty(&mask_pass) ? &mask_pass : NULL,
-      .use_optimized_blur = blur->should_only_blur_bottom_layer && !(data->capture_exclusion && data->effect_capture),
+      .use_optimized_blur = blur->should_only_blur_bottom_layer
+          && (data->private_optimized_blur || !(data->capture_exclusion && data->effect_capture)),
       .blur_data = &scene->blur_data,
       .ignore_alpha = client_region == NULL && mask != NULL ? blur->ignore_alpha : 0.0F,
       .blur_strength = blur->has_shell_material && !live ? 0.0f : blur->strength,

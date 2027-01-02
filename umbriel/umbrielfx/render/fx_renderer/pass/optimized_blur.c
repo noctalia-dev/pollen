@@ -131,6 +131,49 @@ bool fx_optimized_blur_sampleable(const struct fx_gles_render_pass* pass, bool r
       && (!reblur || offscreen_buffer_matches(pass, fbos->optimized_no_blur_buffer, width, height));
 }
 
+bool fx_pass_begin_private_optimized_blur(
+    struct fx_gles_render_pass* pass, bool unblurred, struct fx_optimized_blur_backup* backup
+) {
+  struct fx_offscreen_buffers* fbos = pass->fx_offscreen_buffers;
+  // The leases have the size and format that rendering asks for, so it never replaces them.
+  const int width = pass->buffer->buffer->width;
+  const int height = pass->buffer->buffer->height;
+  struct fx_framebuffer* blurred =
+      fx_pass_acquire_scratch(pass, false, fx_blur_level_dim(width, 2), fx_blur_level_dim(height, 2));
+  struct fx_framebuffer* copy = unblurred ? fx_pass_acquire_scratch(pass, false, width, height) : NULL;
+  if (blurred == NULL || (unblurred && copy == NULL)) {
+    fx_scratch_release(fbos, blurred);
+    fx_scratch_release(fbos, copy);
+    return false;
+  }
+  *backup = (struct fx_optimized_blur_backup){
+      .blurred = fbos->optimized_blur_buffer,
+      .unblurred = fbos->optimized_no_blur_buffer,
+      .source_width = fbos->optimized_blur_source_width,
+      .source_height = fbos->optimized_blur_source_height,
+      .valid = fbos->optimized_blur_valid,
+      .sdr_tf = fbos->optimized_blur_sdr_tf,
+  };
+  fbos->optimized_blur_buffer = blurred;
+  fbos->optimized_no_blur_buffer = copy;
+  fbos->optimized_blur_valid = false;
+  return true;
+}
+
+void fx_pass_end_private_optimized_blur(
+    struct fx_gles_render_pass* pass, const struct fx_optimized_blur_backup* backup
+) {
+  struct fx_offscreen_buffers* fbos = pass->fx_offscreen_buffers;
+  fx_scratch_release(fbos, fbos->optimized_blur_buffer);
+  fx_scratch_release(fbos, fbos->optimized_no_blur_buffer);
+  fbos->optimized_blur_buffer = backup->blurred;
+  fbos->optimized_no_blur_buffer = backup->unblurred;
+  fbos->optimized_blur_source_width = backup->source_width;
+  fbos->optimized_blur_source_height = backup->source_height;
+  fbos->optimized_blur_valid = backup->valid;
+  fbos->optimized_blur_sdr_tf = backup->sdr_tf;
+}
+
 bool fx_render_pass_add_optimized_blur(
     struct fx_gles_render_pass* pass, struct fx_render_blur_pass_options* fx_options
 ) {
