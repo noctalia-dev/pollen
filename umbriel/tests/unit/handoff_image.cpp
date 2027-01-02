@@ -11,6 +11,20 @@ namespace {
   };
 } // namespace
 
+UMBRIEL_TEST(handoffCropStaysInsideTexture) {
+  const auto landscape = umbriel::handoffCrop(1000, 1000, 1920, 1080);
+  CHECK_EQ(landscape.x, 0.0);
+  CHECK_EQ(landscape.y, 218.75);
+  CHECK_EQ(landscape.width, 1000.0);
+  CHECK_EQ(landscape.height, 562.5);
+
+  const auto portrait = umbriel::handoffCrop(1000, 1000, 1080, 1920);
+  CHECK_EQ(portrait.x, 218.75);
+  CHECK_EQ(portrait.y, 0.0);
+  CHECK_EQ(portrait.width, 562.5);
+  CHECK_EQ(portrait.height, 1000.0);
+}
+
 UMBRIEL_TEST(choosePublicWallpaperByConnector) {
   const std::array records{Record{"", 1, 1, 1}, Record{"DP-1", 1, 1, 2}};
   const auto bytes = std::as_bytes(std::span{records});

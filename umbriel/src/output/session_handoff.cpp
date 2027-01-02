@@ -23,11 +23,6 @@ namespace umbriel {
   namespace {
     constexpr auto kSocket = "UMBRIEL_HANDOFF_SOCKET";
     constexpr int kSeals = F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE;
-
-    wlr_fbox crop(int w, int h, int width, int height) {
-      const auto scale = std::min(static_cast<double>(w) / width, static_cast<double>(h) / height);
-      return {(w - width * scale) / 2, (h - height * scale) / 2, width * scale, height * scale};
-    }
   } // namespace
 
   SessionHandoff::~SessionHandoff() {
@@ -153,7 +148,7 @@ namespace umbriel {
       return;
     }
     auto* buffer = wlr_scene_buffer_from_node(node);
-    const auto source = crop(imageWidth, imageHeight, box.width, box.height);
+    const auto source = handoffCrop(imageWidth, imageHeight, box.width, box.height);
     wlr_scene_node_set_position(node, box.x, box.y);
     wlr_scene_buffer_set_source_box(buffer, &source);
     wlr_scene_buffer_set_dest_size(buffer, box.width, box.height);
@@ -172,9 +167,12 @@ namespace umbriel {
   void SessionHandoff::draw(wlr_render_pass* pass, wlr_texture* texture, wlr_output& output) {
     int width = 0, height = 0;
     wlr_output_transformed_resolution(&output, &width, &height);
+    if (width <= 0 || height <= 0) {
+      return;
+    }
     wlr_render_texture_options options{};
     options.texture = texture;
-    options.src_box = crop(texture->width, texture->height, width, height);
+    options.src_box = handoffCrop(texture->width, texture->height, width, height);
     options.dst_box = {0, 0, output.width, output.height};
     // The wallpaper is upright, just like the startup scene buffer.
     options.transform = output.transform;

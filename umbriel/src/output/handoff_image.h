@@ -1,10 +1,15 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <span>
 #include <string_view>
+
+extern "C" {
+#include <wlr/util/box.h>
+}
 
 namespace umbriel {
   struct HandoffImage {
@@ -12,6 +17,14 @@ namespace umbriel {
     int height = 0;
     const void* pixels = nullptr;
   };
+
+  constexpr wlr_fbox handoffCrop(double imageWidth, double imageHeight, int width, int height) {
+    // Bound each extent before centering. Even a rounding error that makes the origin slightly negative
+    // trips wlroots' source box assertion (handoffCropStaysInsideTexture).
+    const double cropWidth = std::min(imageWidth, imageHeight * width / height);
+    const double cropHeight = std::min(imageHeight, imageWidth * height / width);
+    return {(imageWidth - cropWidth) / 2, (imageHeight - cropHeight) / 2, cropWidth, cropHeight};
+  }
 
   // Each record contains a connector and native XRGB8888 pixels. The unnamed
   // record supplies a default for outputs without an exact match.
