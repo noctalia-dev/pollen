@@ -78,7 +78,8 @@ Bar::Bar() = default;
 Bar::~Bar() { closeAllInstances(); }
 
 void Bar::initialize(
-    const BarServices& services, IpcService& ipc, std::function<bool(const BarInstance&)> autoHideSuppressed
+    const BarServices& services, IpcService& ipc, std::function<bool(const BarInstance&)> autoHideSuppressed,
+    std::function<void(wl_output*)> barRaised
 ) {
   m_wayland = &services.wayland;
   m_config = &services.config;
@@ -95,13 +96,15 @@ void Bar::initialize(
           .widgetFactory = *m_widgetFactory,
           .actions = m_actionDispatcher,
           .autoHideSuppressed = std::move(autoHideSuppressed),
-          .attachedPopupChanged = [this](wl_surface* surface, bool open) {
-            if (open) {
-              beginAttachedPopup(surface);
-            } else {
-              endAttachedPopup(surface);
-            }
-          },
+          .attachedPopupChanged =
+              [this](wl_surface* surface, bool open) {
+                if (open) {
+                  beginAttachedPopup(surface);
+                } else {
+                  endAttachedPopup(surface);
+                }
+              },
+          .barRaised = std::move(barRaised),
       }
   );
 

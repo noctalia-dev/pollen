@@ -627,12 +627,14 @@ void Application::initBarAndLayout() {
           .screenshots = &m_screenshotService,
           .scriptApi = &m_scriptApi,
       },
-      m_ipcService, [this](const BarInstance& instance) {
+      m_ipcService,
+      [this](const BarInstance& instance) {
         if (m_trayMenu.isOpen()) {
           return true;
         }
         return m_panelManager.isJoinedToBar(instance.output, instance.barConfig.name);
-      }
+      },
+      [this](wl_output* output) { m_screenCorners.raise(output); }
   );
   m_screenFrame.setRightClickCallback([this](wl_output* output, float x, float y) {
     if (!m_bar.rightClickNearest(output, x, y)) {
@@ -730,7 +732,10 @@ void Application::initWidgetControllersAndCallbacks() {
       .runtime = desktopWidgetRuntime,
       .textureCache = &m_sharedTextureCache,
       .wallpaper = &m_wallpaper,
-      .setDesktopEditing = [this](bool editing) { m_screenFrame.setDesktopEditing(editing); },
+      .setDesktopEditing = [this](bool editing) {
+        m_screenFrame.setDesktopEditing(editing);
+        m_screenCorners.setDesktopEditing(editing);
+      },
   };
   m_desktopWidgetsController.setOnEnterEditCallback([this] { m_panelManager.closePanel(false); });
   m_desktopWidgetsController.initialize(desktopWidgetServices);

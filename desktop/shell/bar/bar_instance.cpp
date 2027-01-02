@@ -132,6 +132,7 @@ bool BarInstance::createSurface(const WaylandOutput& onOutput) {
     kLog.warn("failed to initialize surface for output {}", onOutput.name);
     return false;
   }
+  syncLayer();
   return true;
 }
 
@@ -321,6 +322,14 @@ LayerShellLayer BarInstance::effectiveLayer() const {
   return restingLayer();
 }
 
+void BarInstance::syncLayer() {
+  const auto layer = effectiveLayer();
+  surface->setLayer(layer);
+  if (layer == LayerShellLayer::Top || m_context.desktopEditing()) {
+    m_context.barRaised(output);
+  }
+}
+
 void BarInstance::syncDesktopEditing() {
   reorder.reset();
   for (const auto& lane : lanes) {
@@ -340,7 +349,7 @@ void BarInstance::syncDesktopEditing() {
   }
   surface->requestLayout();
   syncInputRegion();
-  surface->setLayer(effectiveLayer());
+  syncLayer();
 }
 
 void BarInstance::setLayerPolicy(std::string_view layer) {
@@ -349,7 +358,7 @@ void BarInstance::setLayerPolicy(std::string_view layer) {
     m_autoLayerDemotionPending = false;
     ++m_autoLayerTransitionGeneration;
   }
-  surface->setLayer(effectiveLayer());
+  syncLayer();
 }
 
 void BarInstance::setIpcVisible(bool visible) {
@@ -422,7 +431,7 @@ void BarInstance::setAttachedPanelOpen(bool open) {
       return;
     }
   }
-  surface->setLayer(effectiveLayer());
+  syncLayer();
 }
 
 void BarInstance::setAttachedPopupOpen(bool open) {
@@ -673,7 +682,7 @@ void BarInstance::tick(float deltaMs) {
       return;
     }
     m_autoLayerDemotionPending = false;
-    surface->setLayer(effectiveLayer());
+    syncLayer();
   });
 }
 

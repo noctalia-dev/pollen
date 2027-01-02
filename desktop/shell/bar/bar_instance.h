@@ -136,6 +136,7 @@ private:
   void prepareFrame(bool needsUpdate, bool needsLayout);
   void tick(float deltaMs);
   void applySurfaceSpec();
+  void syncLayer();
   void syncExclusiveZone();
   void syncInputRegion();
   void syncMinimizeTargets();

@@ -62,15 +62,7 @@ void ScreenCorners::onConfigReload() {
     return;
   }
 
-  // Layer-shell stacks Top surfaces by creation order. Rebuild the black overlays
-  // last so they stay above any new bar or frame.
-  const auto& changed = m_config->lastChange();
-  const bool stackingMayHaveChanged = changed.bars || changed.widgets || changed.shell;
-
-  if (cfg.enabled != m_lastEnabled
-      || cfg.size != m_lastSize
-      || m_instances.size() != eligibleOutputCount(*m_wayland)
-      || stackingMayHaveChanged) {
+  if (cfg.enabled != m_lastEnabled || cfg.size != m_lastSize || m_instances.size() != eligibleOutputCount(*m_wayland)) {
     destroySurfaces();
     m_lastEnabled = cfg.enabled;
     m_lastSize = cfg.size;
@@ -91,6 +83,25 @@ void ScreenCorners::onOutputChange() {
     return;
   }
   ensureSurfaces();
+}
+
+void ScreenCorners::setDesktopEditing(bool editing) {
+  // Only the editor needs corners above fullscreen windows.
+  m_layer = editing ? LayerShellLayer::Overlay : LayerShellLayer::Top;
+  raise(nullptr);
+}
+
+void ScreenCorners::raise(wl_output* output) {
+  for (const auto& inst : m_instances) {
+    if (output && inst->output != output) {
+      continue;
+    }
+    // Re-enter the layer to stack above the frame and any newly raised bars.
+    for (auto& corner : inst->corners) {
+      corner.surface->setLayer(LayerShellLayer::Bottom);
+      corner.surface->setLayer(m_layer);
+    }
+  }
 }
 
 void ScreenCorners::requestRedraw() {
@@ -127,7 +138,7 @@ void ScreenCorners::ensureSurfaces() {
     for (int i = 0; i < 4; ++i) {
       auto surfaceConfig = LayerSurfaceConfig{
           .nameSpace = "pollen-screen-corner",
-          .layer = LayerShellLayer::Top,
+          .layer = m_layer,
           .anchor = kCornerAnchors[i],
           .width = size,
           .height = size,

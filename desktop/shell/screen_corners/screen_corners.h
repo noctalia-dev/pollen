@@ -21,6 +21,8 @@ public:
   void initialize(WaylandConnection& wayland, ConfigService* config, RenderContext* renderContext);
   void onOutputChange();
   void onConfigReload();
+  void setDesktopEditing(bool editing);
+  void raise(wl_output* output);
   void requestRedraw();
 
 private:
@@ -43,6 +45,7 @@ private:
   WaylandConnection* m_wayland = nullptr;
   ConfigService* m_config = nullptr;
   RenderContext* m_renderContext = nullptr;
+  LayerShellLayer m_layer = LayerShellLayer::Top;
   bool m_lastEnabled = false;
   std::int32_t m_lastSize = 0;
   std::vector<std::unique_ptr<OutputInstance>> m_instances;

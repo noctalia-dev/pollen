@@ -34,8 +34,10 @@ public:
   ~Bar();
 
   // `autoHideSuppressed` tells whether something outside the bar, such as its open panel, keeps it shown.
-  void
-  initialize(const BarServices& services, IpcService& ipc, std::function<bool(const BarInstance&)> autoHideSuppressed);
+  void initialize(
+      const BarServices& services, IpcService& ipc, std::function<bool(const BarInstance&)> autoHideSuppressed,
+      std::function<void(wl_output*)> barRaised
+  );
   void reload();
   void closeAllInstances();
   bool isVisible() const noexcept;

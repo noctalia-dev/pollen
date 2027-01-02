@@ -10,6 +10,7 @@ class ConfigService;
 class RenderContext;
 class WidgetFactory;
 struct BarInstance;
+struct wl_output;
 struct wl_surface;
 namespace pollen::desktop::bar {
   class WidgetActionDispatcher;
@@ -29,6 +30,7 @@ struct BarContext {
   std::function<bool(const BarInstance& instance)> autoHideSuppressed;
   // Bar ignores a popup whose surface it no longer tracks, as when a bar being destroyed closes its popups.
   std::function<void(wl_surface* surface, bool open)> attachedPopupChanged;
+  std::function<void(wl_output*)> barRaised;
   BarEditMode editMode = BarEditMode::Off;
   bool desktopEditing() const { return editMode != BarEditMode::Off; }
 };
